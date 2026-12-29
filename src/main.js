@@ -1,3 +1,4 @@
+import { setupFullscreen } from "./fullscreen.js";
 import { createTouchControls } from "./touch.js";
 import {
   beginRaid,
@@ -250,6 +251,7 @@ function resize() {
   cam.updateProjectionMatrix();
 }
 window.onresize = resize;
+setupFullscreen(resize);
 resize();
 
 function menuFrame(t) {

@@ -4,12 +4,21 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   /><link rel="icon" href="data:," /><title>PUDGE RAID — Оборона</title>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="stylesheet" href="/style.css" />
   <body>
     <div id="sky"></div>
     <div id="shade"></div>
     <div id="sparks"></div>
+    <div id="screenHint" role="status" hidden></div>
     <div id="tools">
+      <button id="fullscreen" aria-label="На весь экран" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          <path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6" />
+        </svg>
+      </button>
       <button id="sound" aria-label="Звук">
         <svg viewBox="0 0 24 24">
           <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />

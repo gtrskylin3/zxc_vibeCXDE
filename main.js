@@ -1,0 +1,849 @@
+import { say, shot, click, soundtrack } from "./audio.js";
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+const V = T.Vector3,
+  renderer = new T.WebGLRenderer({ antialias: true, alpha: true }),
+  scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(42, innerWidth / innerHeight, 0.025, 120);
+document.body.prepend(renderer.domElement);
+scene.add(cam);
+renderer.setSize(innerWidth, innerHeight);
+const sun = new T.DirectionalLight(0xffe6cc, 2),
+  rim = new T.DirectionalLight(0xff2710, 7),
+  blue = new T.DirectionalLight(0x9bdcff, 4),
+  ambient = new T.HemisphereLight(0xc0deff, 0xa13d28, 1);
+sun.position.set(-4, 6, 3);
+rim.position.set(3, 2, -3);
+blue.position.set(-4, 2, -1);
+scene.add(sun, rim, blue, ambient);
+const base = (
+  await new GLTFLoader().loadAsync(window.files?.model ?? "/pudge_dota_2.glb")
+).scene;
+base.updateMatrixWorld(true);
+let bounds = new T.Box3().setFromObject(base, true);
+let scale = 2.8 / bounds.getSize(new V()).y;
+base.scale.multiplyScalar(scale);
+base.position.y -= bounds.min.y * scale;
+let hero = new T.Group();
+hero.add(base);
+scene.add(hero);
+scene.updateMatrixWorld(true);
+const $ = (id) => document.getElementById(id);
+const rand = Math.random,
+  pi = Math.PI;
+function art(w, h, draw) {
+  let c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"));
+  return c;
+}
+function backdrop() {
+  const sky = art(1600, 900, (c) => {
+    c.fillStyle = "#160f17";
+    c.fillRect(0, 0, 1600, 900);
+    let g = c.createRadialGradient(1130, 390, 50, 1130, 390, 810);
+    ["#ffac57", "#fc4519", "#a51a13", "#35101a", "#090b12"].forEach((v, i) =>
+      g.addColorStop(i / 4, v),
+    );
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1600, 900);
+    c.globalCompositeOperation = "overlay";
+    for (let n = 5; n < 1200; n *= 2) {
+      let noise = art(n, n, (q) => {
+        for (let x = 0; x < n; x++)
+          for (let y = 0; y < n; y++) {
+            q.fillStyle = rand() < 0.5 ? "white" : "black";
+            q.fillRect(x, y, 1, 1);
+          }
+      });
+      c.globalAlpha = n < 180 ? 0.24 : 0.11;
+      c.drawImage(noise, 0, 0, 1600, 900);
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    for (let i = 0; i < 320; i++) {
+      c.fillStyle = "#170f1666";
+      c.fillRect(rand() * 1600, rand() * 800, rand() * 7, rand() * 4);
+    }
+    for (let [x, y, a, s] of [
+      [730, -60, 0.34, 1],
+      [1570, -80, 0.49, 1.6],
+      [1420, -50, -0.24, 0.67],
+      [820, -110, -0.63, 0.47],
+    ]) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.scale(s, s);
+      c.strokeStyle = "#120e12e0";
+      for (let j = 0; j < 40; j++) {
+        c.lineWidth = 7;
+        c.beginPath();
+        c.roundRect(j % 2 ? -3 : -11, j * 35, j % 2 ? 6 : 22, 48, 10);
+        c.stroke();
+      }
+      c.restore();
+    }
+  });
+  $("sky").style.backgroundImage =
+    "url(" + sky.toDataURL("image/jpeg", 0.91) + ")";
+  $("sparks").style.backgroundImage =
+    "url(" +
+    art(1600, 900, (c) => {
+      for (let i = 0; i < 380; i++) {
+        let x = rand() * 1600,
+          y = rand() ** 0.65 * 900,
+          r = rand() ** 4 * 4 + 0.4;
+        c.save();
+        c.translate(x, y);
+        c.rotate(0.3 + rand());
+        c.fillStyle = i % 4 ? "#ff3e0b" : "#ffa63d";
+        c.shadowBlur = r * 4;
+        c.shadowColor = "red";
+        c.globalAlpha = 0.25 + 0.7 * rand();
+        c.fillRect(0, 0, r, r * (1 + rand() * 4));
+        c.restore();
+      }
+    }).toDataURL() +
+    ")";
+  $("title").style.maskImage =
+    "url(" +
+    art(500, 500, (c) => {
+      c.fillRect(0, 0, 500, 500);
+      c.globalCompositeOperation = "destination-out";
+      for (let i = 0; i < 9500; i++) {
+        c.globalAlpha = rand() * 0.84;
+        c.fillRect(
+          rand() * 500,
+          rand() * 500,
+          rand() ** 5 * 5 + 0.6,
+          rand() * 2,
+        );
+      }
+    }).toDataURL() +
+    ")";
+}
+backdrop();
+base.position.y -= 0.22;
+for (let [n, side] of [
+  [24, "R"],
+  [26, "L"],
+]) {
+  let m = base.getObjectByName("Object_" + n),
+    hand = base.getObjectByName(side === "R" ? "wrist_R_08" : "wrist_L_029");
+  const geo = m.geometry.clone(),
+    p = geo.attributes.position,
+    v = new V();
+  for (let i = 0; i < p.count; i++) {
+    m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+    p.setXYZ(i, ...v);
+  }
+  geo.computeVertexNormals();
+  geo.center();
+  m.visible = false;
+  let w = new T.Mesh(geo, m.material);
+  scene.add(w);
+  w.rotation.y = pi / 2;
+  w.rotation.x = n === 24 ? -0.25 : 1.2;
+  w.position
+    .copy(hand.getWorldPosition(new V()))
+    .add(n === 24 ? new V(-0.53, -0.42, -0.18) : new V(0.45, -0.5, -0.06));
+  hand.attach(w);
+}
+function rig(root) {
+  let bones = {};
+  root.traverse((b) => {
+    if (!b.isBone) return;
+    let q = b.parent.getWorldQuaternion(new T.Quaternion()).invert(),
+      rest = b.quaternion.clone();
+    bones[b.name.replace(/_0\d+$/, "")] = (x, y = 0, z = 0) =>
+      b.quaternion
+        .setFromEuler(new T.Euler(x, y, z))
+        .premultiply(q)
+        .multiply(q.clone().invert())
+        .multiply(rest);
+  });
+  return (step, hit, lean = 0) => {
+    bones.spine3(0.15 + lean + 0.14 * hit, 0.09 * step, -0.04 * step);
+    bones.head(0.24, -0.08 * step);
+    for (let s of [-1, 1]) {
+      let side = s === 1 ? "L" : "R",
+        swing = step * s;
+      bones["thigh_" + side](swing * 0.52);
+      bones["knee_" + side](Math.max(0, -swing) * 0.48);
+      bones["bicep_" + side](
+        -0.25 + 0.28 * swing - hit * 0.8,
+        -s * (0.45 + hit * 0.55),
+        -s * (0.58 - hit * 0.52),
+      );
+      bones["elbow_" + side](-0.5, -s * 0.45);
+    }
+  };
+}
+const pose = rig(base);
+hero.rotation.y = -0.22;
+sun.intensity = 1.6;
+blue.intensity = 5;
+rim.intensity = 13;
+const red = new T.PointLight(0xff2406, 6, 5);
+red.position.set(1.3, 1.7, 1.4);
+scene.add(red);
+let playing = false,
+  best = 0;
+try {
+  best = +localStorage.raidBest || 0;
+} catch {}
+function resize() {
+  let a = innerWidth / innerHeight;
+  renderer.setPixelRatio(
+    Math.min(
+      1.5,
+      devicePixelRatio,
+      Math.sqrt(2073600 / (innerWidth * innerHeight)),
+    ) * Number($("quality").value),
+  );
+  renderer.setSize(innerWidth, innerHeight);
+  cam.aspect = a;
+  cam.clearViewOffset();
+  if (!playing) {
+    cam.rotation.set(0, 0, 0);
+    cam.position.set(0, 1.81, 2.86);
+    cam.fov = 42;
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      -innerWidth * 0.207,
+      0,
+      innerWidth,
+      innerHeight,
+    );
+  }
+  cam.updateProjectionMatrix();
+}
+window.onresize = resize;
+resize();
+$("play").disabled = false;
+$("label").textContent = "НАЧАТЬ РЕЙД";
+function menuFrame(t) {
+  pose(
+    0.36 + Math.sin(t * 0.001) * 0.06,
+    0.02,
+    -0.08 + 0.024 * Math.sin(t * 0.002),
+  );
+  renderer.render(scene, cam);
+}
+menuFrame(0);
+const arena = new T.Group(),
+  gun = new T.Group();
+scene.add(arena);
+cam.add(gun);
+arena.visible = gun.visible = false;
+const tex = (c) => {
+  let t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+};
+const stone = tex(
+  art(1024, 1024, (c) => {
+    c.fillStyle = "#25232a";
+    c.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 8; i++)
+      for (let j = -1; j < 4; j++) {
+        let a = 70 + rand() * 30,
+          x = j * 256 + (i % 2) * 128,
+          y = i * 128;
+        c.fillStyle = "rgb(" + a + "," + a + "," + (a + 6) + ")";
+        c.fillRect(x + 2, y + 2, 252, 124);
+        c.fillStyle = "#aaa";
+        c.fillRect(x + 4, y + 2, 248, 2);
+      }
+    for (let n = 8; n <= 1024; n *= 4) {
+      let l = art(n, n, (q) => {
+        for (let x = 0; x < n; x++)
+          for (let y = 0; y < n; y++) {
+            q.fillStyle = rand() < 0.5 ? "white" : "black";
+            q.fillRect(x, y, 1, 1);
+          }
+      });
+      c.globalCompositeOperation = "overlay";
+      c.globalAlpha = 0.185;
+      c.drawImage(l, 0, 0, 1024, 1024);
+    }
+  }),
+);
+stone.wrapS = stone.wrapT = T.RepeatWrapping;
+stone.anisotropy = 4;
+const floorMap = stone.clone();
+floorMap.repeat.set(5, 5);
+function mesh(parent, geo, mat, x = 0, y = 0, z = 0) {
+  let m = new T.Mesh(geo, mat);
+  parent.add(m);
+  m.position.set(x, y, z);
+  return m;
+}
+const basic = (color) => new T.MeshBasicMaterial({ color }),
+  mat = (color) => new T.MeshStandardMaterial({ color });
+mesh(
+  arena,
+  new T.PlaneGeometry(42, 42),
+  new T.MeshStandardMaterial({
+    color: 0xaba7b8,
+    map: floorMap,
+    bumpMap: floorMap,
+    bumpScale: 0.22,
+  }),
+  0,
+  0,
+  0,
+).rotation.x = -pi / 2;
+const wall = new T.MeshStandardMaterial({ map: stone, color: 0xb1a8b8 }),
+  iron = mat(0x25212b),
+  lava = basic(0xff4312),
+  light = basic(0xffc24b);
+const batches = new Map();
+function brick(material, x, y, z, w, h, d, a = 0, spike = false) {
+  let g = spike ? new T.ConeGeometry(w, h, 4) : new T.BoxGeometry(w, h, d);
+  g.rotateY(a);
+  g.translate(x, y, z);
+  if (!batches.has(material)) batches.set(material, []);
+  batches.get(material).push(g);
+}
+const radial = tex(
+  art(128, 128, (c) => {
+    let g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "#fff");
+    g.addColorStop(0.28, "#ffffff55");
+    g.addColorStop(1, "#ffffff00");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  }),
+);
+const fire = new T.SpriteMaterial({
+  map: radial,
+  blending: T.AdditiveBlending,
+  color: 0xff4104,
+  transparent: true,
+  depthWrite: false,
+});
+for (let i = 0; i < 4; i++) {
+  let a = (i * pi) / 2;
+  for (let j = -3; j <= 3; j++) {
+    let x = j * 6,
+      z = -21;
+    function block(m, dx, y, dz, w, h, d, s) {
+      let pos = new V(x + dx, y, z + dz).applyAxisAngle(new V(0, 1, 0), a);
+      brick(m, ...pos, w, h, d, a, s);
+      return pos;
+    }
+    block(wall, 0, 3, 0, 6, 6, 1);
+    block(iron, 0, 6, 0, 6, 0.45, 1.5);
+    block(wall, 0, 4, 0.65, 1.65, 8, 1.4);
+    block(iron, 0, 7.8, 0.65, 2, 0.6, 1.9);
+    block(iron, 0, 9, 0.65, 1.32, 2.4, 1, true);
+    for (let k = 1; k < 6; k++) block(iron, k, 6.9, 0, 0.32, 1.6, 1, true);
+    block(iron, 0, 2, 1.35, 0.8, 4, 0.45);
+    block(lava, 0, 2.35, 1.59, 0.22, 3, 0.04);
+    let p = block(light, 0, 3.8, 1.68, 0.34, 0.7, 0.15);
+    let glow = new T.Sprite(fire);
+    arena.add(glow);
+    glow.position.copy(p);
+    glow.scale.set(5, 7, 1);
+    block(lava, 0, 0.012, 2.3, 6, 0.02, 0.1);
+    block(iron, 0, 0.08, 2, 6, 0.16, 0.4);
+    let h = 6 + rand() * 12;
+    block(iron, 0, h / 2, -10, 5, h, 5);
+    block(iron, 0, h + 4, -10, 4, 9, 5, true);
+  }
+}
+for (let [material, parts] of batches)
+  mesh(arena, mergeGeometries(parts), material);
+for (let r of [6, 6.25, 17.8])
+  mesh(
+    arena,
+    new T.RingGeometry(r, r + 0.07, 96),
+    lava,
+    0,
+    0.014,
+    0,
+  ).rotation.x = -pi / 2;
+const sunset = tex(
+  art(16, 512, (c) => {
+    let g = c.createLinearGradient(0, 0, 0, 512);
+    ["#090819", "#221931", "#7a2632", "#ff5820", "#ffae60", "#591624"].forEach(
+      (v, i) => g.addColorStop([0, 0.19, 0.32, 0.412, 0.48, 1][i], v),
+    );
+    c.fillStyle = g;
+    c.fillRect(0, 0, 16, 512);
+  }),
+);
+mesh(
+  arena,
+  new T.SphereGeometry(88, 40, 32),
+  new T.MeshBasicMaterial({ map: sunset, side: T.BackSide, fog: false }),
+);
+const fog = new T.FogExp2(0x843039, 0.031);
+let ash = new T.BufferGeometry(),
+  pts = [];
+for (let i = 0; i < 650; i++)
+  pts.push(rand() * 40 - 20, rand() * 13 - 1, rand() * 40 - 20);
+ash.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+let embers = new T.Points(
+  ash,
+  new T.PointsMaterial({ color: 0xff8024, size: 0.045 }),
+);
+arena.add(embers);
+const black = mat(0x191c24),
+  steel = mat(0x515663),
+  paint = mat(0x9c1712);
+function part(m, x, y, z, w, h, d) {
+  return mesh(gun, new T.BoxGeometry(w, h, d), m, x, y, z);
+}
+part(black, 0, 0, 0, 0.115, 0.138, 0.42);
+part(steel, 0, 0.033, -0.18, 0.106, 0.08, 0.51);
+part(paint, 0, 0, -0.33, 0.12, 0.114, 0.21);
+part(black, 0, -0.105, -0.18, 0.085, 0.19, 0.12);
+part(black, 0, 0.076, -0.11, 0.072, 0.012, 0.51);
+for (let i = 0; i < 17; i++)
+  part(steel, 0, 0.09, 0.13 - i * 0.029, 0.078, 0.016, 0.014);
+for (let s of [-1, 1]) {
+  part(black, s * 0.049, 0.14, -0.07, 0.014, 0.091, 0.052);
+  part(steel, s * 0.061, 0.01, 0.025, 0.01, 0.048, 0.22);
+  part(lava, s * 0.067, 0.013, 0.024, 0.004, 0.012, 0.16);
+  for (let j = 0; j < 5; j++)
+    part(black, s * 0.061, 0, -0.27 - j * 0.031, 0.008, 0.068, 0.015);
+}
+part(black, 0, 0.19, -0.07, 0.105, 0.017, 0.05);
+part(black, 0, 0.126, -0.405, 0.014, 0.08, 0.016);
+part(lava, 0, 0.167, -0.405, 0.014, 0.012, 0.016);
+for (let [z, r, d] of [
+  [-0.51, 0.034, 0.19],
+  [-0.61, 0.045, 0.095],
+])
+  mesh(gun, new T.CylinderGeometry(r, r, d, 12), black, 0, 0, z).rotation.x =
+    pi / 2;
+let flash = new T.Sprite(fire);
+flash.position.z = -0.72;
+gun.add(flash);
+let burst = new T.PointLight(0xff8a30, 0, 5);
+gun.add(burst);
+burst.position.set(0, 0.15, -0.75);
+let keys = {},
+  actors = [],
+  wave,
+  kills = 0,
+  hp,
+  ammo,
+  left,
+  spawnIn,
+  rest,
+  reload,
+  cooldown,
+  kick,
+  hurt,
+  marker,
+  shout,
+  yaw,
+  pitch,
+  fireHeld,
+  aim,
+  zoom,
+  paused = false,
+  clock = 0,
+  notice = 0;
+const shadow = new T.MeshBasicMaterial({
+  map: radial,
+  transparent: true,
+  color: 0x000000,
+  opacity: 0.96,
+  depthWrite: false,
+});
+const disc = new T.PlaneGeometry(4.4, 3.8);
+updateBest();
+function makeEnemy() {
+  let body = clone(base),
+    root = new T.Group();
+  root.add(body);
+  arena.add(root);
+  root.updateMatrixWorld(true);
+  const shade = mesh(root, disc, shadow, 0, 0.03, 0);
+  shade.rotation.x = -pi / 2;
+  let pose = rig(body);
+  return {
+    root,
+    body,
+    pose,
+    shade,
+    p: root.position,
+    head: body.getObjectByName("head_020"),
+  };
+}
+function spawn() {
+  let e = actors.find((a) => !a.root.visible);
+  if (!e) {
+    e = makeEnemy();
+    actors.push(e);
+  }
+  let angle = wave === 1 && left === 5 ? 0 : rand() * 1.9 - 0.95;
+  for (let i = 0; i < 10; i++) {
+    e.p
+      .set(-Math.sin(yaw + angle) * 17, 0, -Math.cos(yaw + angle) * 17)
+      .add(cam.position);
+    e.p.y = 0;
+    e.p.clampScalar(-18, 18);
+    if (
+      e.p.distanceTo(cam.position) > 9 &&
+      !actors.some((b) => b !== e && b.root.visible && b.p.distanceTo(e.p) < 3)
+    )
+      break;
+    angle += 1.55;
+  }
+  e.root.visible = true;
+  e.root.rotation.set(0, 0, 0);
+  e.shade.visible = true;
+  Object.assign(e, {
+    hp: 3 + Math.floor(wave / 4),
+    dead: 0,
+    speed: 1.55 + Math.min(3, wave * 0.19) + rand() * 0.45,
+    attack: 0.55,
+    step: 0,
+    stagger: 0,
+  });
+  left--;
+  spawnIn = Math.max(0.56, 2 - wave * 0.13);
+  if (shout <= 0) {
+    say("attack");
+    shout = 9;
+  }
+}
+function message(s, t) {
+  $("notice").textContent = s;
+  notice = t;
+}
+function nextWave() {
+  wave++;
+  left = 3 + wave * 2;
+  spawnIn = 0.2;
+  rest = 0;
+  message("ВОЛНА " + wave, 1.35);
+}
+function updateBest() {
+  best = Math.max(best, kills);
+  try {
+    localStorage.raidBest = best;
+  } catch {}
+  let n = best % 100;
+  $("best").textContent =
+    best +
+    " " +
+    (n > 10 && n < 20
+      ? "УБИЙСТВ"
+      : n % 10 === 1
+        ? "УБИЙСТВО"
+        : n % 10 >= 2 && n % 10 <= 4
+          ? "УБИЙСТВА"
+          : "УБИЙСТВ");
+}
+function start() {
+  if (!paused) {
+    for (let a of actors) a.root.visible = false;
+    hp = 100;
+    ammo = 30;
+    wave =
+      kills =
+      yaw =
+      pitch =
+      kick =
+      cooldown =
+      reload =
+      marker =
+      hurt =
+      shout =
+      zoom =
+        0;
+    cam.position.set(0, 1.65, 4);
+    nextWave();
+  }
+  paused = false;
+  playing = true;
+  document.body.classList.add("playing");
+  $("hud").hidden = false;
+  hero.visible = red.visible = false;
+  arena.visible = gun.visible = true;
+  scene.fog = fog;
+  sun.intensity = 2.1;
+  rim.intensity = 3;
+  blue.intensity = 1.5;
+  ambient.intensity = 1.7;
+  resize();
+  soundtrack(true);
+  renderer.domElement
+    .requestPointerLock()
+    ?.catch(() => message("Для обзора двигайте мышью", 2));
+}
+function stop(dead = false) {
+  if (!playing) return;
+  playing = false;
+  paused = !dead;
+  keys = {};
+  aim = fireHeld = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.body.classList.remove("playing");
+  $("hud").hidden = true;
+  hero.visible = red.visible = true;
+  arena.visible = gun.visible = false;
+  scene.fog = null;
+  sun.intensity = 1.6;
+  rim.intensity = 13;
+  blue.intensity = 5;
+  ambient.intensity = 1;
+  $("label").textContent = dead ? "ЕЩЁ РАЗ" : "ПРОДОЛЖИТЬ";
+  document.querySelector(".tag").innerHTML =
+    "<i></i><i></i><i></i>" +
+    (dead ? "ПОРАЖЕНИЕ" : "ПАУЗА") +
+    " · ВОЛНА " +
+    wave +
+    " · УБИТО " +
+    kills;
+  updateBest();
+  resize();
+  soundtrack(false);
+  if (dead) say("hero_die");
+}
+$("play").onclick = start;
+$("options").onclick = () => $("settings").showModal();
+$("close").onclick = () => $("settings").close();
+$("quality").onchange = resize;
+document.onpointerlockchange = () => {
+  if (!document.pointerLockElement) stop();
+};
+window.onblur = () => stop();
+window.onmousemove = (e) => {
+  if (!playing) return;
+  let speed = Number($("sense").value) * 0.00005 * (aim ? 0.58 : 1);
+  yaw -= e.movementX * speed;
+  pitch = T.MathUtils.clamp(pitch - e.movementY * speed, -1.34, 1.34);
+};
+window.onmousedown = (e) => {
+  if (playing) {
+    if (e.button === 0) fireHeld = true;
+    if (e.button === 2) aim = true;
+  }
+};
+window.onmouseup = (e) => {
+  if (e.button === 0) fireHeld = false;
+  if (e.button === 2) aim = false;
+};
+window.oncontextmenu = (e) => e.preventDefault();
+function loadGun() {
+  if (!reload && ammo < 30) {
+    reload = 1.55;
+    click();
+  }
+}
+window.onkeydown = (e) => {
+  if (!playing) return;
+  keys[e.code] = 1;
+  if (e.code === "Escape") stop();
+  if (e.code === "KeyR") loadGun();
+};
+window.onkeyup = (e) => (keys[e.code] = 0);
+let particles = [];
+for (let i = 0; i < 32; i++) {
+  let m = mesh(arena, new T.BoxGeometry(0.046, 0.046, 0.09), light);
+  m.visible = false;
+  particles.push({ m, v: new V(), age: 0 });
+}
+let particle = 0;
+function shoot() {
+  if (!ammo) {
+    loadGun();
+    return;
+  }
+  shot();
+  ammo--;
+  cooldown = 0.109;
+  kick = 1;
+  let ray = new T.Ray(cam.position, cam.getWorldDirection(new V())),
+    point = new V(),
+    dist = 50,
+    victim,
+    headshot = false;
+  for (let e of actors) {
+    if (!e.root.visible || e.dead) continue;
+    let head = e.head.getWorldPosition(new V());
+    for (let [center, radius, headHit] of [
+      [head, 0.37, true],
+      [e.p.clone().setY(1.45), 0.86, false],
+      [e.p.clone().setY(0.68), 0.62, false],
+    ]) {
+      let p = ray.intersectSphere(new T.Sphere(center, radius), new V());
+      if (p && cam.position.distanceTo(p) < dist) {
+        victim = e;
+        point.copy(p);
+        dist = cam.position.distanceTo(p);
+        headshot = headHit;
+      }
+    }
+  }
+  if (!victim) return;
+  victim.hp -= headshot ? 4 : 1;
+  victim.stagger = 0.13;
+  marker = 0.14;
+  $("cross").style.color = headshot ? "#ff3e1c" : "#fff";
+  for (let i = 0; i < 8; i++) {
+    let a = particles[particle++ % particles.length];
+    a.age = 0.24;
+    a.m.visible = true;
+    a.m.position.copy(point);
+    a.v.set(rand() - 0.5, rand() - 0.25, rand() - 0.5).multiplyScalar(7);
+    a.m.material = i % 3 ? paint : light;
+  }
+  if (victim.hp <= 0) {
+    victim.dead = 0.001;
+    victim.shade.visible = false;
+    kills++;
+    say("enemy_die");
+    $("cross").style.color = "#ff3020";
+  }
+}
+function tick(dt) {
+  clock += dt;
+  notice -= dt;
+  hurt -= dt;
+  marker -= dt;
+  cooldown -= dt;
+  spawnIn -= dt;
+  shout -= dt;
+  kick = Math.max(0, kick - dt * 9);
+  if (reload > 0) {
+    reload = Math.max(0, reload - dt);
+    if (!reload) {
+      ammo = 30;
+      click(1400);
+    }
+  }
+  let move = new V(
+    (keys.KeyD || 0) - (keys.KeyA || 0),
+    0,
+    (keys.KeyS || 0) - (keys.KeyW || 0),
+  )
+    .normalize()
+    .applyAxisAngle(new V(0, 1, 0), yaw);
+  cam.position
+    .addScaledVector(move, dt * (aim ? 2.8 : 5.7))
+    .clampScalar(-18, 18);
+  let walk = move.length() * Math.sin(clock * 12);
+  cam.position.y = 1.65 + walk * 0.028;
+  cam.rotation.set(pitch + kick * 0.017, yaw, 0, "YXZ");
+  zoom = T.MathUtils.lerp(zoom, aim && !reload ? 1 : 0, Math.min(1, dt * 13));
+  cam.fov = 75 - zoom * 24;
+  cam.updateProjectionMatrix();
+  if (fireHeld && !reload && cooldown <= 0) shoot();
+  let dip = Math.sin((reload * pi) / 1.55);
+  gun.position.set(
+    (0.245 + walk * 0.009) * (1 - zoom),
+    -0.238 + zoom * 0.079 - dip * 0.23,
+    -0.52 + kick * 0.048,
+  );
+  gun.rotation.set(kick * 0.05 + dip * 0.47, 0.11 * (1 - zoom), dip * 0.87);
+  flash.visible = kick > 0.56;
+  flash.scale.setScalar(0.38 + rand() * 0.26);
+  burst.intensity = kick * 3;
+  embers.position.y = Math.sin(clock * 0.58);
+  for (let a of particles)
+    if (a.m.visible) {
+      a.age -= dt;
+      a.m.position.addScaledVector(a.v, dt);
+      a.v.y -= dt * 12;
+      a.m.visible = a.age > 0;
+    }
+  let alive = actors.filter((e) => e.root.visible && !e.dead);
+  if (left && spawnIn <= 0 && alive.length < 10) spawn();
+  if (!left && !alive.length && !rest) {
+    rest = 5;
+    hp = Math.min(100, hp + 25);
+    ammo = 30;
+    reload = 0;
+    updateBest();
+  }
+  if (rest > 0) {
+    rest -= dt;
+    message("ВОЛНА " + (wave + 1) + " ЧЕРЕЗ " + Math.ceil(rest), 0.1);
+    if (rest <= 0) nextWave();
+  }
+  for (let e of actors) {
+    if (!e.root.visible) continue;
+    if (e.dead) {
+      e.dead += dt;
+      e.root.rotation.x = -Math.min(1.56, e.dead * 3.4);
+      e.p.y = -Math.max(0, e.dead - 0.32) * 3;
+      if (e.dead > 0.84) e.root.visible = false;
+      continue;
+    }
+    let dir = cam.position.clone().sub(e.p).setY(0),
+      d = dir.length();
+    dir.normalize();
+    e.root.rotation.y = Math.atan2(dir.x, dir.z);
+    e.stagger = Math.max(0, e.stagger - dt);
+    if (d > 1.85) {
+      e.p.addScaledVector(dir, dt * e.speed * (e.stagger ? 0.24 : 1));
+      e.step += dt * e.speed * 3;
+      e.attack = 0.55;
+    } else {
+      e.attack -= dt;
+      if (e.attack <= 0) {
+        hp = Math.max(0, hp - 14);
+        hurt = 0.55;
+        e.attack = 1.22;
+        click(180);
+        if (hp === 0) {
+          stop(true);
+          return;
+        }
+      }
+      if (d < 1.46)
+        cam.position.addScaledVector(dir, 1.46 - d).clampScalar(-18, 18);
+    }
+    for (let b of alive)
+      if (b !== e) {
+        let delta = e.p.clone().sub(b.p),
+          length = delta.length();
+        if (length < 2.1)
+          e.p.addScaledVector(delta.normalize(), dt * (2.1 - length) * 3);
+      }
+    e.p.clampScalar(-18.3, 18.3);
+    let step = Math.sin(e.step);
+    e.body.position.y = base.position.y + 0.085 * Math.abs(step);
+    e.pose(
+      step,
+      d <= 1.85 ? Math.max(0, 1 - Math.abs(e.attack - 0.15) * 3) : 0,
+      -e.stagger * 2,
+    );
+  }
+  $("notice").textContent = notice > 0 ? $("notice").textContent : "";
+  $("cross").textContent = marker > 0 ? "×" : "+";
+  if (marker <= 0) $("cross").style.color = "white";
+  $("stats").textContent =
+    "ВОЛНА " +
+    wave +
+    "　 •　 ОСТАЛОСЬ " +
+    (left + actors.filter((e) => e.root.visible && !e.dead).length) +
+    "　 •　 УБИТО " +
+    kills;
+  $("life").innerHTML = "<em>✚</em> " + hp;
+  $("ammo").textContent = reload ? "ПЕРЕЗАРЯДКА" : ammo + " / 30";
+  $("blood").style.opacity = Math.max(hurt * 1.7, hp < 30 ? 0.34 : 0);
+  renderer.render(scene, cam);
+}
+let previous = performance.now();
+function frame(t) {
+  let dt = Math.min(0.09, (t - previous) / 1000);
+  previous = t;
+  if (playing) tick(dt);
+  else if (!document.hidden) menuFrame(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

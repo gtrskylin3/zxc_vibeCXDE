@@ -406,7 +406,7 @@ arena.add(embers);
 const steel = mat(0x515663),
   paint = mat(0x9c1712);
 let flash = new T.Sprite(fire);
-flash.position.set(0, 0.071, -0.674);
+flash.position.set(0.003, 0.119, -0.674);
 gun.add(flash);
 let burst = new T.PointLight(0xff8a30, 0, 5);
 gun.add(burst);

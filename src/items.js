@@ -37,8 +37,10 @@ export async function weaponSlot(name, mount) {
     }
   });
   const weapon = fit(model, name === "gun" ? 1.16 : 1.04, true);
-  if (name === "gun") weapon.position.set(0, 0.026, -0.068);
-  else weapon.position.set(0, 0.094, -0.17);
+  if (name === "gun") {
+    weapon.rotateY(Math.PI);
+    weapon.position.set(0, 0.026, -0.068);
+  } else weapon.position.set(0, 0.094, -0.17);
   mount.add(weapon);
 }
 

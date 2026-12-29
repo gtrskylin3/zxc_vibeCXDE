@@ -482,6 +482,8 @@ function release() {
   $("stun").textContent = "";
 }
 function hook(e) {
+  say("pudge_voice");
+  shout = Math.max(shout, 3);
   e.hooker = false;
   const origin = cam.position.clone().setY(1.65);
   const target = e.p
@@ -969,6 +971,7 @@ function tick(dt) {
   if (left && spawnIn <= 0 && alive.length < 10) spawn();
   else if (!left && !alive.length && !rest) {
     rest = 5;
+    say("end_of_wave");
 
     ammo = 30;
     reload = 0;

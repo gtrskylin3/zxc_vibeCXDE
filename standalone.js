@@ -40,7 +40,14 @@ function page(assets) {
 // GitHub Pages serves the repository root. Reuse public/ without duplicating media.
 const paths = { model: "./public/pudge_dota_2.glb" };
 const embedded = { model: data("pudge_dota_2.glb", "model/gltf-binary") };
-for (const name of ["hero_die", "enemy_die", "attack", "background_music"]) {
+for (const name of [
+  "hero_die",
+  "enemy_die",
+  "attack",
+  "background_music",
+  "pudge_voice",
+  "end_of_wave",
+]) {
   paths[name] = "./public/" + name + ".mp3";
   embedded[name] = data(name + ".mp3", "audio/mpeg");
 }

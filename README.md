@@ -14,7 +14,7 @@ WASD — движение, мышь — обзор, пробел — прыжо�
 
 ## Материалы
 
-[Pudge DOTA 2](https://sketchfab.com/3d-models/pudge-dota-2-3d9199345fc746bdbe4296dffe443d8f) — ansaldotoys2, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Оружие перепривязано к рукам, позы и анимация формируются программно. Модели и четыре MP3 предоставлены пользователем. Музыка background_music.mp3 зациклена с отдельной регулировкой громкости. Перед распространением проверьте права на персонажа и звуки.
+[Pudge DOTA 2](https://sketchfab.com/3d-models/pudge-dota-2-3d9199345fc746bdbe4296dffe443d8f) — ansaldotoys2, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Оружие перепривязано к рукам, позы и анимация формируются программно. Модели и шесть MP3 предоставлены пользователем. Музыка background_music.mp3 зациклена с отдельной регулировкой громкости. Перед распространением проверьте права на персонажа и звуки.
 
 Модели еды (масштабирование и анимация в игре), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 

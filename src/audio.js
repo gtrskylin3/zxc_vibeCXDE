@@ -11,7 +11,13 @@ let muted = false,
 const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
 const data = noise.getChannelData(0);
 for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-for (const file of ["attack", "hero_die", "enemy_die"])
+for (const file of [
+  "attack",
+  "hero_die",
+  "enemy_die",
+  "pudge_voice",
+  "end_of_wave",
+])
   fetch(window.files?.[file] ?? "./" + file + ".mp3")
     .then((r) => r.arrayBuffer())
     .then((a) => ctx.decodeAudioData(a))
@@ -37,9 +43,11 @@ export function say(name) {
   source.buffer = clips[name];
   source.connect(g);
   g.connect(fx);
-  g.gain.value = name === "enemy_die" ? 0.65 : 0.95;
+  g.gain.value =
+    name === "end_of_wave" ? 0.55 : name === "enemy_die" ? 0.65 : 0.95;
   if (name !== "enemy_die") voice = source;
-  source.playbackRate.value = 0.93 + Math.random() * 0.15;
+  if (name !== "pudge_voice" && name !== "end_of_wave")
+    source.playbackRate.value = 0.93 + Math.random() * 0.15;
   source.start();
 }
 function sound(type, f, end, t, d, level, bus = music) {

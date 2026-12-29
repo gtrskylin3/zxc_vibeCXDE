@@ -15,7 +15,7 @@ const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
 const data = noise.getChannelData(0);
 for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 for (const file of ["attack", "hero_die", "enemy_die"])
-  fetch(window.files?.[file] ?? "/" + file + ".mp3")
+  fetch(window.files?.[file] ?? "./" + file + ".mp3")
     .then((r) => r.arrayBuffer())
     .then((a) => ctx.decodeAudioData(a))
     .then((b) => (clips[file] = b));

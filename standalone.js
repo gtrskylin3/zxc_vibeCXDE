@@ -4,31 +4,37 @@ const data = (path, type) =>
 const read = (path) => readFileSync("dist/" + path, "utf8");
 let html = read("index.html"),
   js;
-html = html.replace(/<script [^>]+src="\/(.*?)"><\/script>/, (_, path) => {
+html = html.replace(/<script [^>]+src="\.\/(.*?)"><\/script>/, (_, path) => {
   js = read(path);
   return "";
 });
 html = html.replace(
-  /<link rel="stylesheet" [^>]*href="\/(.*?)">/,
+  /<link rel="stylesheet" [^>]*href="\.\/(.*?)">/,
   (_, path) =>
     "<style>" +
-    read(path).replace(/\/assets\/[\w.-]+\.woff2/g, (p) =>
-      data(p, "font/woff2"),
+    read(path).replace(/\.\/([\w.-]+\.woff2)/g, (_, file) =>
+      data("assets/" + file, "font/woff2"),
     ) +
     "</style>",
 );
-const assets = { model: data("pudge_dota_2.glb", "model/gltf-binary") };
-for (const name of ["hero_die", "enemy_die", "attack"])
-  assets[name] = data(name + ".mp3", "audio/mpeg");
-if (!js) throw new Error("Missing game script");
-html = html.replace(
-  "</body>",
-  () =>
+if (!js || html.includes('rel="stylesheet"')) throw new Error("Missing game script or styles");
+
+function page(assets) {
+  return html.replace("</body>", () =>
     '<script type="module">window.files=' +
     JSON.stringify(assets) +
     ";\n" +
     js.replaceAll("</script", "<\\/script") +
-    "</script></body>",
-);
-html += "\n<!--\n" + read("NOTICE.txt") + "\n-->";
-writeFileSync("dist/Pudge-Raid.html", html);
+    "</script></body>"
+  ) + "\n<!--\n" + read("NOTICE.txt") + "\n-->";
+}
+
+// GitHub Pages serves the repository root. Reuse public/ without duplicating media.
+const paths = { model: "./public/pudge_dota_2.glb" };
+const embedded = { model: data("pudge_dota_2.glb", "model/gltf-binary") };
+for (const name of ["hero_die", "enemy_die", "attack"]) {
+  paths[name] = "./public/" + name + ".mp3";
+  embedded[name] = data(name + ".mp3", "audio/mpeg");
+}
+writeFileSync("index.html", page(paths));
+writeFileSync("dist/Pudge-Raid.html", page(embedded));

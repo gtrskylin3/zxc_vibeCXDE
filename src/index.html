@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><link rel="icon" href="data:," /><title>PUDGE RAID — Оборона</title>
+  <link rel="stylesheet" href="/style.css" />
+  <body>
+    <div id="sky"></div>
+    <div id="shade"></div>
+    <div id="sparks"></div>
+    <div id="tools">
+      <button id="sound" aria-label="Звук">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+          <path d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+        </svg>
+      </button>
+      <button id="options" aria-label="Настройки">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M9 5l1-3h4l1 3 2 1 3-.3 2 3.5-2 2v2l2 2-2 3.4-3-.6-2 1-1 3h-4l-1-3-2-1-3 .5-2-3.5 2-2v-2L2 9l2-3.5L7 6z"
+          />
+          <circle cx="12" cy="12" r="3.5" />
+        </svg>
+      </button>
+    </div>
+    <main id="menu">
+      <div class="tag"><i></i><i></i><i></i>ОБОРОНА ОТ ВОЛН</div>
+      <h1 id="title">PUDGE<br /><em>RAID</em></h1>
+      <button id="play" disabled>
+        <b>▶︎</b><span id="label">ЗАГРУЗКА…</span><strong>❯❯</strong>
+      </button>
+      <div id="record">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M7 3h10v6q0 6-5 7-5-1-5-7zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 4v5m-5 0h10"
+          /></svg
+        >РЕКОРД <span id="best"></span>
+      </div>
+    </main>
+    <footer>
+      <kbd>W A S D</kbd> Движение <kbd>ЛКМ</kbd> Огонь <kbd>ПКМ</kbd> Прицел
+      <kbd>R</kbd> Перезарядка <kbd>ESC</kbd> Пауза
+    </footer>
+    <div id="hud" hidden>
+      <div id="stats"></div>
+      <div id="notice"></div>
+      <div id="cross">+</div>
+      <div id="life"></div>
+      <div id="ammo"></div>
+      <div id="blood"></div>
+    </div>
+    <dialog id="settings">
+      <button id="close">×</button>
+      <h2>НАСТРОЙКИ</h2>
+      <label>Музыка<input type="range" id="music" value="45" /></label>
+      <label>Эффекты<input type="range" id="effects" value="75" /></label>
+      <label
+        >Чувствительность<input type="range" id="sense" value="40" min="5"
+      /></label>
+      <label
+        >Разрешение<select id="quality">
+          <option value=".65">65%</option>
+          <option value=".85">85%</option>
+          <option selected value="1">100%</option>
+        </select></label
+      ><small
+        >Модель «Pudge DOTA 2» —
+        <a
+          href="https://sketchfab.com/3d-models/pudge-dota-2-3d9199345fc746bdbe4296dffe443d8f"
+          target="_blank"
+          >ansaldotoys2</a
+        >,
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"
+          >CC BY 4.0</a
+        >. Адаптация оружия и анимация для игры.</small
+      >
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

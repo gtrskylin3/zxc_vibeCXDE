@@ -19,7 +19,7 @@ rim.position.set(3, 2, -3);
 blue.position.set(-4, 2, -1);
 scene.add(sun, rim, blue, ambient);
 const base = (
-  await new GLTFLoader().loadAsync(window.files?.model ?? "/pudge_dota_2.glb")
+  await new GLTFLoader().loadAsync(window.files?.model ?? "./pudge_dota_2.glb")
 ).scene;
 base.updateMatrixWorld(true);
 let bounds = new T.Box3().setFromObject(base, true);

@@ -1,3 +1,12 @@
+import {
+  beginRaid,
+  enemyName,
+  frag,
+  expire,
+  gameOver,
+  makeWeather,
+  makeBoss,
+} from "./raid.js";
 import { weaponSlot, makeLoot } from "./items.js";
 import { say, shot, click, soundtrack } from "./audio.js";
 import * as T from "three";
@@ -403,6 +412,8 @@ let embers = new T.Points(
   new T.PointsMaterial({ color: 0xff8024, size: 0.045 }),
 );
 arena.add(embers);
+const weather = makeWeather(arena, fog, sun, embers),
+  boss = makeBoss(arena, cam, radial);
 const steel = mat(0x515663),
   paint = mat(0x9c1712);
 let flash = new T.Sprite(fire);
@@ -594,7 +605,8 @@ function spawn() {
     e = makeEnemy();
     actors.push(e);
   }
-  let angle = wave === 1 && left === 5 ? 0 : rand() * 1.9 - 0.95;
+  const elite = wave % 5 === 0;
+  let angle = elite || (wave === 1 && left === 5) ? 0 : rand() * 1.9 - 0.95;
   for (let i = 0; i < 10; i++) {
     e.p
       .set(-Math.sin(yaw + angle) * 17, 0, -Math.cos(yaw + angle) * 17)
@@ -610,9 +622,14 @@ function spawn() {
   }
   e.root.visible = true;
   e.root.rotation.set(0, 0, 0);
-  e.shade.visible = true;
+  e.root.scale.setScalar(elite ? 2.45 : 1);
+  e.body.position.y = base.position.y;
+  e.shade.visible = !elite;
   Object.assign(e, {
-    hp: 3 + Math.floor((wave - 1) / 3),
+    elite,
+    name: enemyName(),
+    damage: 28 + wave,
+    hp: elite ? 54 + wave * 4 : 3 + Math.floor((wave - 1) / 3),
     dead: 0,
     speed: 2.62 + Math.min(3.6, wave * 0.26) + rand() * 0.5,
     hooker: rand() < 0.05,
@@ -620,6 +637,7 @@ function spawn() {
     step: 0,
     stagger: 0,
   });
+  if (elite) boss.start(e);
   left--;
   spawnIn = Math.max(0.56, 2 - wave * 0.13);
   if (shout <= 0) {
@@ -633,10 +651,11 @@ function message(s, t) {
 }
 function nextWave() {
   wave++;
-  left = 3 + wave * 2;
+  weather.set(wave);
+  left = wave % 5 === 0 ? 1 : 3 + wave * 2;
   spawnIn = 0.2;
   rest = 0;
-  message("ВОЛНА " + wave, 1.35);
+  message((wave % 5 === 0 ? "БОСС • ВОЛНА " : "ВОЛНА ") + wave, 1.35);
 }
 function updateBest() {
   best = Math.max(best, kills);
@@ -657,6 +676,9 @@ function updateBest() {
 }
 function start() {
   if (!paused) {
+    if (!beginRaid()) return;
+    boss.reset();
+    $("nickname").blur();
     for (let a of actors) a.root.visible = false;
     release();
     loot.clear();
@@ -702,6 +724,7 @@ function stop(dead = false) {
   playing = false;
   knife.visible = false;
   paused = !dead;
+  $("identity").hidden = paused;
   keys = {};
   aim = fireHeld = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -725,9 +748,18 @@ function stop(dead = false) {
   updateBest();
   resize();
   soundtrack(false);
-  if (dead) say("hero_die");
+  if (dead) {
+    say("hero_die");
+    gameOver(wave, kills);
+  }
 }
 $("play").onclick = start;
+$("nickname").onkeydown = (e) => {
+  if (e.key === "Enter" && !$("play").disabled) {
+    e.stopPropagation();
+    start();
+  }
+};
 $("options").onclick = () => $("settings").showModal();
 $("close").onclick = () => $("settings").close();
 $("quality").onchange = resize;
@@ -800,14 +832,15 @@ function shoot() {
     headshot = false;
   for (let e of actors) {
     if (!e.root.visible || e.dead) continue;
+    const size = e.root.scale.x;
     let head = e.head.getWorldPosition(new V());
     for (let [center, radius, headHit] of [
       [head, 0.37, true],
-      [e.p.clone().setY(1.45), 0.86, false],
-      [e.p.clone().setY(0.68), 0.62, false],
+      [e.p.clone().setY(e.p.y + 1.45 * size), 0.86, false],
+      [e.p.clone().setY(e.p.y + 0.68 * size), 0.62, false],
     ]) {
       let p = ray.intersectSphere(
-        new T.Sphere(center, radius + (melee ? 0.29 : 0)),
+        new T.Sphere(center, radius * size + (melee ? 0.29 : 0)),
         new V(),
       );
       if (p && cam.position.distanceTo(p) < dist) {
@@ -832,6 +865,8 @@ function shoot() {
     a.m.material = i % 3 ? paint : light;
   }
   if (victim.hp <= 0) {
+    frag(victim.name, melee, headshot, jump > 0, clock);
+    if (victim.elite) boss.reset();
     victim.dead = 0.001;
     victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
@@ -842,6 +877,8 @@ function shoot() {
 }
 function tick(dt) {
   clock += dt;
+  expire(clock);
+  weather.update(clock);
   immunity -= dt;
   healTime -= dt;
   swing = Math.max(0, swing - dt);
@@ -930,7 +967,7 @@ function tick(dt) {
     }
   let alive = actors.filter((e) => e.root.visible && !e.dead);
   if (left && spawnIn <= 0 && alive.length < 10) spawn();
-  if (!left && !alive.length && !rest) {
+  else if (!left && !alive.length && !rest) {
     rest = 5;
 
     ammo = 30;
@@ -947,8 +984,21 @@ function tick(dt) {
     if (e.dead) {
       e.dead += dt;
       e.root.rotation.x = -Math.min(1.56, e.dead * 3.4);
-      e.p.y = -Math.max(0, e.dead - 0.32) * 3;
+      e.p.y = -Math.max(0, e.dead - 0.32) * 3 * e.root.scale.x;
       if (e.dead > 0.84) e.root.visible = false;
+      continue;
+    }
+    if (e.elite) {
+      const damage = boss.update(e, dt);
+      if (damage) {
+        hp = Math.max(0, hp - damage);
+        hurt = 0.55;
+        click(145);
+        if (!hp) {
+          stop(true);
+          return;
+        }
+      }
       continue;
     }
     let dir = cam.position.clone().sub(e.p).setY(0),
@@ -1026,7 +1076,7 @@ function frame(t) {
   let dt = Math.min(0.09, (t - previous) / 1000);
   previous = t;
   if (playing) tick(dt);
-  else if (!document.hidden) menuFrame(t);
+  else if (!document.hidden && !$("death").open) menuFrame(t);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

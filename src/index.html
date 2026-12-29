@@ -28,6 +28,17 @@
     <main id="menu">
       <div class="tag"><i></i><i></i><i></i>ОБОРОНА ОТ ВОЛН</div>
       <h1 id="title">PUDGE<br /><em>RAID</em></h1>
+      <label id="identity"
+        >НИК<input
+          id="nickname"
+          placeholder="Введите никнейм"
+          maxlength="18"
+          required
+          pattern=".*\S.*"
+          autocomplete="nickname"
+          spellcheck="false"
+          autofocus
+      /></label>
       <button id="play" disabled>
         <b>▶︎</b><span id="label">ЗАГРУЗКА…</span><strong>❯❯</strong>
       </button>
@@ -46,6 +57,11 @@
     </footer>
     <div id="hud" hidden>
       <div id="stats"></div>
+      <div id="boss" hidden>
+        <span id="bossName"></span><progress id="bossHP"></progress>
+        <div id="warning"></div>
+      </div>
+      <div id="feed"></div>
       <div id="notice"></div>
       <div id="cross">+</div>
       <div id="life"></div>
@@ -54,6 +70,12 @@
       <div id="stun"></div>
       <div id="heal"></div>
     </div>
+    <dialog id="death" aria-labelledby="wasted">
+      <h2 id="wasted">потрачено</h2>
+      <div>МИССИЯ ПРОВАЛЕНА</div>
+      <p id="result"></p>
+      <button id="back">ВЕРНУТЬСЯ В МЕНЮ</button>
+    </dialog>
     <dialog id="settings">
       <button id="close">×</button>
       <h2>НАСТРОЙКИ</h2>

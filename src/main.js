@@ -1,3 +1,4 @@
+import { createTouchControls } from "./touch.js";
 import {
   beginRaid,
   enemyName,
@@ -13,6 +14,13 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+let mobile = matchMedia("(pointer: coarse)").matches;
+function inputMode(useTouch) {
+  mobile = useTouch;
+  document.body.classList.toggle("mobile", mobile);
+}
+inputMode(mobile);
+if (!mobile) document.getElementById("nickname").focus();
 const V = T.Vector3,
   renderer = new T.WebGLRenderer({ antialias: true, alpha: true }),
   scene = new T.Scene(),
@@ -220,7 +228,7 @@ function resize() {
     Math.min(
       1.5,
       devicePixelRatio,
-      Math.sqrt(2073600 / (innerWidth * innerHeight)),
+      Math.sqrt((mobile ? 921600 : 2073600) / (innerWidth * innerHeight)),
     ) * Number($("quality").value),
   );
   renderer.setSize(innerWidth, innerHeight);
@@ -442,6 +450,7 @@ function equip(useKnife) {
   if (grab || melee === useKnife) return;
   melee = useKnife;
   aim = false;
+  controls.sync(aim, melee);
   reload = kick = swing = 0;
   cooldown = Math.max(0.16, cooldown);
   click(940);
@@ -492,6 +501,7 @@ function hook(e) {
     .setY(1.65);
   grab = { e, origin, target, time: 0, hits: 0 };
   aim = false;
+  controls.sync(false, melee);
   reload = jump = vy = swing = 0;
   click(430);
 }
@@ -569,7 +579,7 @@ let keys = {},
   yaw,
   pitch,
   fireHeld,
-  aim,
+  aim = false,
   zoom,
   paused = false,
   clock = 0,
@@ -717,9 +727,11 @@ function start() {
   ambient.intensity = 1.7;
   resize();
   soundtrack(true);
-  renderer.domElement
-    .requestPointerLock()
-    ?.catch(() => message("Для обзора двигайте мышью", 2));
+  controls.sync(aim, melee);
+  if (!mobile)
+    renderer.domElement
+      .requestPointerLock?.()
+      ?.catch(() => message("Для обзора двигайте мышью", 2));
 }
 function stop(dead = false) {
   if (!playing) return;
@@ -727,6 +739,7 @@ function stop(dead = false) {
   knife.visible = false;
   paused = !dead;
   $("identity").hidden = paused;
+  controls.reset();
   keys = {};
   aim = fireHeld = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -755,7 +768,14 @@ function stop(dead = false) {
     gameOver(wave, kills);
   }
 }
-$("play").onclick = start;
+$("play").onpointerdown = (e) => {
+  mobile = e.pointerType !== "mouse";
+};
+$("nickname").onpointerdown = (e) => inputMode(e.pointerType !== "mouse");
+$("play").onclick = () => {
+  inputMode(mobile);
+  start();
+};
 $("nickname").onkeydown = (e) => {
   if (e.key === "Enter" && !$("play").disabled) {
     e.stopPropagation();
@@ -769,19 +789,27 @@ document.onpointerlockchange = () => {
   if (!document.pointerLockElement) stop();
 };
 window.onblur = () => stop();
-window.onmousemove = (e) => {
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stop();
+});
+function look(dx, dy, scale = 1) {
   if (!playing || grab) return;
   let speed = Number($("sense").value) * 0.00005 * (aim ? 0.58 : 1);
-  yaw -= e.movementX * speed;
-  pitch = T.MathUtils.clamp(pitch - e.movementY * speed, -1.34, 1.34);
+  yaw -= dx * speed * scale;
+  pitch = T.MathUtils.clamp(pitch - dy * speed * scale, -1.34, 1.34);
+}
+window.onmousemove = (e) => {
+  if (!mobile) look(e.movementX, e.movementY);
 };
 window.onmousedown = (e) => {
+  if (mobile) return;
   if (playing) {
     if (e.button === 0) fireHeld = true;
     if (e.button === 2 && !melee && !grab) aim = true;
   }
 };
 window.onmouseup = (e) => {
+  if (mobile) return;
   if (e.button === 0) fireHeld = false;
   if (e.button === 2) aim = false;
 };
@@ -792,6 +820,22 @@ function loadGun() {
     click();
   }
 }
+function tryJump() {
+  if (!grab && !jump && !vy) vy = 6.9;
+}
+const controls = createTouchControls({
+  look: (dx, dy) => look(dx, dy, 1050 / Math.min(innerWidth, innerHeight)),
+  pause: () => stop(),
+  jump: tryJump,
+  reload: loadGun,
+  swap: () => equip(!melee),
+  aim: () => {
+    if (!grab && !melee) {
+      aim = !aim;
+      controls.sync(aim, melee);
+    }
+  },
+});
 window.onkeydown = (e) => {
   if (!playing) return;
   keys[e.code] = 1;
@@ -800,7 +844,7 @@ window.onkeydown = (e) => {
   if (e.code === "Digit2") equip(true);
   if (e.code === "Space") {
     e.preventDefault();
-    if (!grab && !e.repeat && !jump && !vy) vy = 6.9;
+    if (!e.repeat) tryJump();
   }
   if (e.code === "KeyR") loadGun();
 };
@@ -904,11 +948,11 @@ function tick(dt) {
     }
   }
   let move = new V(
-    (keys.KeyD || 0) - (keys.KeyA || 0),
+    (keys.KeyD || 0) - (keys.KeyA || 0) + controls.x,
     0,
-    (keys.KeyS || 0) - (keys.KeyW || 0),
+    (keys.KeyS || 0) - (keys.KeyW || 0) + controls.z,
   )
-    .normalize()
+    .clampLength(0, 1)
     .applyAxisAngle(new V(0, 1, 0), yaw);
   if (grab) move.setScalar(0);
   cam.position
@@ -933,14 +977,22 @@ function tick(dt) {
     "YXZ",
   );
   zoom = T.MathUtils.lerp(zoom, aim && !reload ? 1 : 0, Math.min(1, dt * 13));
-  cam.fov = 75 - zoom * 24;
+  const portrait = mobile && cam.aspect < 1;
+  cam.fov = (portrait ? 90 : 75) - zoom * 24;
   cam.updateProjectionMatrix();
-  if (fireHeld && !grab && !reload && cooldown <= 0) shoot();
+  if (
+    (fireHeld || controls.firing || controls.tap) &&
+    !grab &&
+    !reload &&
+    cooldown <= 0
+  )
+    shoot();
+  controls.tap = false;
   gun.visible = !melee;
   knife.visible = melee;
   const slash = Math.sin((swing * pi) / 0.41);
   knife.position.set(
-    0.28 - 0.52 * slash,
+    (portrait ? 0.18 : 0.28) - 0.52 * slash,
     -0.211 + walk * 0.012 + 0.13 * slash,
     -0.56 - 0.21 * slash,
   );
@@ -951,7 +1003,7 @@ function tick(dt) {
   );
   let dip = Math.sin((reload * pi) / 1.55);
   gun.position.set(
-    (0.245 + walk * 0.009) * (1 - zoom),
+    ((portrait ? 0.15 : 0.245) + walk * 0.009) * (1 - zoom),
     -0.238 + zoom * 0.061 - dip * 0.23,
     -0.52 + kick * 0.048,
   );

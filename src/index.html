@@ -2,7 +2,7 @@
 <html lang="ru">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width, initial-scale=1"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
   /><link rel="icon" href="data:," /><title>PUDGE RAID — Оборона</title>
   <link rel="stylesheet" href="/style.css" />
   <body>
@@ -37,7 +37,7 @@
           pattern=".*\S.*"
           autocomplete="nickname"
           spellcheck="false"
-          autofocus
+          enterkeyhint="go"
       /></label>
       <button id="play" disabled>
         <b>▶︎</b><span id="label">ЗАГРУЗКА…</span><strong>❯❯</strong>
@@ -55,6 +55,10 @@
       <kbd>R</kbd> Перезарядка <kbd>1 / 2 / ↕</kbd> Оружие
       <kbd>Пробел</kbd> Прыжок <kbd>ESC</kbd> Пауза
     </footer>
+    <div id="mobileHint">
+      Слева — движение · Справа — обзор<br />Удерживай огонь и веди пальцем для
+      прицеливания
+    </div>
     <div id="hud" hidden>
       <div id="stats"></div>
       <div id="boss" hidden>
@@ -69,6 +73,47 @@
       <div id="blood"></div>
       <div id="stun"></div>
       <div id="heal"></div>
+    </div>
+    <div id="touchControls">
+      <div id="stick"><div></div></div>
+      <button data-action="pause" aria-label="Пауза">
+        <svg viewBox="0 0 24 24">
+          <path d="M8 5v14M16 5v14" stroke-width="4" />
+        </svg>
+      </button>
+      <button
+        data-action="aim"
+        id="touchAim"
+        aria-label="Прицел"
+        aria-pressed="false"
+      >
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 1v6m0 10v6M1 12h6m10 0h6M11 12h2" />
+        </svg>
+      </button>
+      <button data-action="jump" aria-label="Прыжок">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 11l7-7 7 7M12 4v13M5 21h14" />
+        </svg>
+      </button>
+      <button data-action="reload" id="touchReload" aria-label="Перезарядка">
+        <svg viewBox="0 0 24 24">
+          <path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6" />
+        </svg>
+      </button>
+      <button data-action="swap" aria-label="Сменить оружие">
+        <svg viewBox="0 0 24 24"><path d="M3 7h17l-5-5M21 17H4l5 5" /></svg>
+      </button>
+      <button data-action="fire" aria-label="Атака">
+        <svg viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M6 4l5 4 2-7 2 7 7-3-4 6 6 3-7 1 2 7-6-4-4 6v-7l-8 2 5-6-6-3 7-1z"
+          />
+        </svg>
+      </button>
     </div>
     <dialog id="death" aria-labelledby="wasted">
       <h2 id="wasted">потрачено</h2>

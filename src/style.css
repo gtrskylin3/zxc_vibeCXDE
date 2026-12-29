@@ -465,3 +465,247 @@ footer {
 #back:hover {
   background: #f43125;
 }
+
+#mobileHint,
+#touchControls,
+.mobile footer {
+  display: none;
+}
+.mobile {
+  --safe-left: max(16px, env(safe-area-inset-left));
+  --safe-right: max(16px, env(safe-area-inset-right));
+  --safe-bottom: max(12px, env(safe-area-inset-bottom));
+  --safe-top: max(10px, env(safe-area-inset-top));
+  -webkit-tap-highlight-color: transparent;
+}
+.mobile:not(.playing) #mobileHint {
+  display: block;
+  position: fixed;
+  z-index: 4;
+  bottom: var(--safe-bottom);
+  left: max(7.5vw, var(--safe-left));
+  color: #ddd;
+  font-size: clamp(11px, 2.6vh, 15px);
+  line-height: 1.28;
+  text-shadow: 0 1px 5px #000;
+}
+.mobile #tools {
+  right: var(--safe-right);
+  top: var(--safe-top);
+  gap: 8px;
+}
+.mobile main {
+  top: 45%;
+  left: max(7.5vw, var(--safe-left));
+  font-size: min(0.94vh, 1.8vw);
+}
+.mobile #nickname {
+  font-size: 16px;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.mobile #identity:not([hidden]) {
+  font-size: max(2em, 12px);
+  width: min(43vw, 22em);
+}
+.mobile #play {
+  font-size: max(3.1em, 16px);
+  min-height: 44px;
+}
+.mobile #record {
+  font-size: max(2em, 12px);
+  margin-top: 0.7em;
+}
+.mobile #settings {
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mobile #close {
+  width: 44px;
+  height: 44px;
+}
+.mobile.playing {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+.mobile.playing #touchControls {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  --unit: clamp(44px, min(13vh, 12vw), 62px);
+}
+#touchControls button,
+#stick {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff9e;
+  background: #11151a62;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 5px #0004;
+  touch-action: none;
+  width: var(--unit);
+  height: var(--unit);
+  padding: 0;
+  right: calc(var(--safe-right) + var(--unit) * var(--x));
+  bottom: calc(var(--safe-bottom) + var(--unit) * var(--y));
+}
+#touchControls button > * {
+  pointer-events: none;
+  width: 56%;
+  height: 56%;
+  stroke-linecap: round;
+}
+#touchControls button.pressed,
+#touchControls button[aria-pressed="true"] {
+  background: #e42a1ec7;
+  border-color: white;
+}
+#touchControls button:disabled {
+  opacity: 0.36;
+}
+#touchControls [data-action="pause"] {
+  top: var(--safe-top);
+  left: var(--safe-left);
+  width: 44px;
+  height: 44px;
+}
+#touchControls [data-action="aim"] {
+  --x: 1.48;
+  --y: 2.86;
+}
+#touchControls [data-action="jump"] {
+  --x: 0.03;
+  --y: 2.23;
+}
+#touchControls [data-action="reload"] {
+  --x: 0.1;
+  --y: 0.75;
+}
+#touchControls [data-action="swap"] {
+  --x: 2.84;
+  --y: 0.75;
+}
+#touchControls button[data-action="fire"] {
+  --x: 1.06;
+  --y: 1.08;
+  width: calc(var(--unit) * 1.5);
+  height: calc(var(--unit) * 1.5);
+  background: #8d1d19a1;
+  border: 2px solid #ff7b71;
+}
+#touchControls button[data-action="fire"].pressed {
+  background: #ff3825c7;
+}
+#stick {
+  width: calc(var(--unit) * 2.34);
+  height: calc(var(--unit) * 2.34);
+  bottom: calc(var(--safe-bottom) + var(--unit) * 0.6);
+  left: calc(var(--safe-left) + 4vw);
+  pointer-events: none;
+}
+#stick div {
+  width: 43%;
+  height: 43%;
+  background: #fafafa60;
+  border: 2px solid #fffc;
+  border-radius: 50%;
+}
+.mobile #stats {
+  font-size: clamp(13px, 3.8vh, 19px);
+  margin-top: var(--safe-top);
+}
+.mobile #life,
+.mobile #ammo {
+  bottom: var(--safe-bottom);
+  font-size: clamp(16px, 4.7vh, 22px);
+  line-height: 1.15;
+}
+.mobile #life {
+  left: var(--safe-left);
+}
+.mobile #ammo {
+  right: var(--safe-right);
+}
+.mobile #notice {
+  font-size: clamp(17px, 5vh, 28px);
+  white-space: nowrap;
+  top: 34%;
+}
+.mobile #feed {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 28px);
+  font-size: 11px;
+}
+.mobile #feed > div {
+  padding: 0.26em 0.4em;
+  border-width: 1px;
+}
+.mobile #feed > div:nth-child(n + 3) {
+  display: none;
+}
+.mobile #boss {
+  font-size: 12px;
+}
+.mobile #warning {
+  white-space: nowrap;
+}
+@media (orientation: portrait) {
+  .mobile main {
+    top: 56%;
+    font-size: 1.85vw;
+  }
+  .mobile #identity:not([hidden]) {
+    width: 78vw;
+  }
+  .mobile #feed {
+    top: calc(var(--safe-top) + 115px);
+  }
+  .mobile #boss {
+    width: 60vw;
+  }
+  .mobile #stats {
+    font-size: clamp(11px, 3.55vw, 16px);
+    margin-top: calc(var(--safe-top) + 12px);
+  }
+  .mobile #feed span {
+    max-width: 29vw;
+  }
+  .mobile #mobileHint {
+    max-width: 86vw;
+  }
+  .mobile #notice {
+    font-size: 5.5vw;
+  }
+  .mobile #shade {
+    background: linear-gradient(transparent 8%, #090a0d44 30%, #090a0de6 75%);
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .mobile main {
+    font-size: 0.84vh;
+    top: 44%;
+  }
+  .mobile #identity:not([hidden]) {
+    width: 220px;
+  }
+  .mobile #record {
+    margin-top: 0.4em;
+  }
+  .mobile #play {
+    height: 44px;
+  }
+  .mobile .tag {
+    font-size: 10px;
+  }
+  .mobile #title {
+    margin-bottom: 0.2em;
+  }
+  .mobile #mobileHint {
+    font-size: 11px;
+  }
+}

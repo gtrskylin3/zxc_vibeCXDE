@@ -136,7 +136,7 @@ $("back").onclick = () => {
   $("label").textContent = "НАЧАТЬ РЕЙД";
   document.querySelector(".tag").innerHTML =
     "<i></i><i></i><i></i>ОБОРОНА ОТ ВОЛН";
-  $("nickname").focus();
+  if (!document.body.classList.contains("mobile")) $("nickname").focus();
 };
 
 export function makeWeather(arena, fog, sun, embers) {

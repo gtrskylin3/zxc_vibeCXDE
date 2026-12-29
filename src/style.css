@@ -275,3 +275,35 @@ a {
   border-top: 1.25vh solid transparent;
   border-bottom: 1.25vh solid transparent;
 }
+footer {
+  flex-wrap: wrap;
+  right: 4vw;
+}
+#heal,
+#stun {
+  position: absolute;
+  width: 100%;
+  font-size: clamp(17px, 3vh, 32px);
+  pointer-events: none;
+}
+#heal {
+  bottom: 20%;
+  color: #57ff93;
+}
+#stun {
+  top: 39%;
+  color: #fff;
+  background: linear-gradient(90deg, transparent, #9e0000c9, transparent);
+}
+#blood.grabbed {
+  animation: bleed 0.48s ease-in-out infinite alternate;
+  background-size: cover;
+}
+@keyframes bleed {
+  from {
+    filter: brightness(0.78);
+  }
+  to {
+    filter: brightness(1.3);
+  }
+}

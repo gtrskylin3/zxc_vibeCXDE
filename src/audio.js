@@ -6,9 +6,6 @@ master.connect(ctx.destination);
 music.connect(master);
 fx.connect(master);
 let muted = false,
-  beat = 0,
-  next = 0,
-  timer,
   voice,
   clips = {};
 const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -79,65 +76,17 @@ export function shot() {
 export function click(f = 750) {
   sound("noise", f, 0, ctx.currentTime, 0.135, 1, fx);
 }
-function tick() {
-  if (next < ctx.currentTime) next = ctx.currentTime;
-  while (next < ctx.currentTime + 0.14) {
-    const n = beat % 16,
-      bar = Math.floor(beat / 16) % 8,
-      t = next,
-      root = [46.25, 46.25, 55, 49, 46.25, 41.2, 55, 49][bar];
-    if ([0, 6, 10, 13].includes(n)) {
-      sound("sine", 175, 36, t, 0.31, 1.25);
-      sound("triangle", root * 1.08, root, t + 0.026, 0.61, 0.89);
-      sound("sawtooth", root, root, t + 0.03, 0.46, 0.17);
-    }
-    if (n % 8 === 4) {
-      sound("noise", 1800, 0, t, 0.26, 0.95);
-      sound("sine", 255, 146, t, 0.16, 0.48);
-    }
-    if (n % 2 === 0 || n > 12)
-      sound("noise", 9200, 0, t, n === 10 ? 0.23 : 0.078, 0.34);
-    let note = [
-      0,
-      null,
-      null,
-      12,
-      null,
-      7,
-      3,
-      null,
-      0,
-      null,
-      15,
-      null,
-      null,
-      7,
-      null,
-      bar % 2 ? 1 : null,
-    ][n];
-    if (note !== null) {
-      let f = root * 8 * 2 ** (note / 12);
-      for (let delay of [0, 0.345])
-        for (let ratio of [1, 1.485])
-          sound(
-            "square",
-            f * ratio,
-            f * ratio,
-            t + delay,
-            0.24,
-            delay ? 0.022 : 0.093,
-          );
-    }
-    beat++;
-    next += 60 / 132 / 4;
-  }
-}
+const track = new Audio(
+  window.files?.background_music ?? "./background_music.mp3",
+);
+track.loop = true;
+ctx.createMediaElementSource(track).connect(music);
 export function soundtrack(on) {
-  clearInterval(timer);
   if (on) {
     ctx.resume();
-    next = ctx.currentTime;
-    tick();
-    timer = setInterval(tick, 55);
-  } else voice?.stop();
+    track.play().catch(console.warn);
+  } else {
+    track.pause();
+    voice?.stop();
+  }
 }

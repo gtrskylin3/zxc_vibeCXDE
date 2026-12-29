@@ -1,3 +1,4 @@
+import { weaponSlot, makeLoot } from "./items.js";
 import { say, shot, click, soundtrack } from "./audio.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -18,8 +19,16 @@ sun.position.set(-4, 6, 3);
 rim.position.set(3, 2, -3);
 blue.position.set(-4, 2, -1);
 scene.add(sun, rim, blue, ambient);
+const loadLabel = document.getElementById("label");
+function loadError(error) {
+  loadLabel.textContent = "ОШИБКА ЗАГРУЗКИ";
+  throw error;
+}
+loadLabel.textContent = "ПУДЖ…";
 const base = (
-  await new GLTFLoader().loadAsync(window.files?.model ?? "./pudge_dota_2.glb")
+  await new GLTFLoader()
+    .loadAsync(window.files?.model ?? "./pudge_dota_2.glb")
+    .catch(loadError)
 ).scene;
 base.updateMatrixWorld(true);
 let bounds = new T.Box3().setFromObject(base, true);
@@ -225,8 +234,7 @@ function resize() {
 }
 window.onresize = resize;
 resize();
-$("play").disabled = false;
-$("label").textContent = "НАЧАТЬ РЕЙД";
+
 function menuFrame(t) {
   pose(
     0.36 + Math.sin(t * 0.001) * 0.06,
@@ -395,41 +403,141 @@ let embers = new T.Points(
   new T.PointsMaterial({ color: 0xff8024, size: 0.045 }),
 );
 arena.add(embers);
-const black = mat(0x191c24),
-  steel = mat(0x515663),
+const steel = mat(0x515663),
   paint = mat(0x9c1712);
-function part(m, x, y, z, w, h, d) {
-  return mesh(gun, new T.BoxGeometry(w, h, d), m, x, y, z);
-}
-part(black, 0, 0, 0, 0.115, 0.138, 0.42);
-part(steel, 0, 0.033, -0.18, 0.106, 0.08, 0.51);
-part(paint, 0, 0, -0.33, 0.12, 0.114, 0.21);
-part(black, 0, -0.105, -0.18, 0.085, 0.19, 0.12);
-part(black, 0, 0.076, -0.11, 0.072, 0.012, 0.51);
-for (let i = 0; i < 17; i++)
-  part(steel, 0, 0.09, 0.13 - i * 0.029, 0.078, 0.016, 0.014);
-for (let s of [-1, 1]) {
-  part(black, s * 0.049, 0.14, -0.07, 0.014, 0.091, 0.052);
-  part(steel, s * 0.061, 0.01, 0.025, 0.01, 0.048, 0.22);
-  part(lava, s * 0.067, 0.013, 0.024, 0.004, 0.012, 0.16);
-  for (let j = 0; j < 5; j++)
-    part(black, s * 0.061, 0, -0.27 - j * 0.031, 0.008, 0.068, 0.015);
-}
-part(black, 0, 0.19, -0.07, 0.105, 0.017, 0.05);
-part(black, 0, 0.126, -0.405, 0.014, 0.08, 0.016);
-part(lava, 0, 0.167, -0.405, 0.014, 0.012, 0.016);
-for (let [z, r, d] of [
-  [-0.51, 0.034, 0.19],
-  [-0.61, 0.045, 0.095],
-])
-  mesh(gun, new T.CylinderGeometry(r, r, d, 12), black, 0, 0, z).rotation.x =
-    pi / 2;
 let flash = new T.Sprite(fire);
-flash.position.z = -0.72;
+flash.position.set(0, 0.071, -0.674);
 gun.add(flash);
 let burst = new T.PointLight(0xff8a30, 0, 5);
 gun.add(burst);
 burst.position.set(0, 0.15, -0.75);
+const knife = new T.Group();
+cam.add(knife);
+knife.visible = false;
+loadLabel.textContent = "СНАРЯЖЕНИЕ…";
+const [loot] = await Promise.all([
+  makeLoot(arena),
+  weaponSlot("gun", gun),
+  weaponSlot("knife", knife),
+]).catch(loadError);
+let melee = false,
+  swing = 0,
+  jump = 0,
+  vy = 0,
+  healTime = 0,
+  grab = null,
+  immunity = 0;
+function equip(useKnife) {
+  if (grab || melee === useKnife) return;
+  melee = useKnife;
+  aim = false;
+  reload = kick = swing = 0;
+  cooldown = Math.max(0.16, cooldown);
+  click(940);
+}
+window.onwheel = (e) => {
+  if (playing && e.deltaY) equip(!melee);
+};
+const chain = new T.InstancedMesh(
+  new T.TorusGeometry(0.065, 0.017, 5, 10),
+  steel,
+  100,
+);
+chain.frustumCulled = false;
+chain.visible = false;
+arena.add(chain);
+const barb = mesh(
+  arena,
+  new T.TorusGeometry(0.18, 0.044, 8, 18, pi * 1.6),
+  paint,
+);
+barb.visible = false;
+const splash = art(960, 540, (c) => {
+  for (let i = 0; i < 130; i++) {
+    let x = rand() * 960,
+      y = rand() * 540;
+    if (Math.hypot((x - 480) / 480, (y - 270) / 270) < 0.63) continue;
+    c.fillStyle = "rgba(119,0,4," + (0.28 + rand() * 0.63) + ")";
+    c.beginPath();
+    c.ellipse(x, y, rand() * 12 + 1, rand() * 23 + 2, 0.2, 0, pi * 2);
+    c.fill();
+  }
+}).toDataURL();
+function release() {
+  grab = null;
+  chain.visible = barb.visible = false;
+  $("blood").classList.remove("grabbed");
+  $("blood").style.backgroundImage = "";
+  $("stun").textContent = "";
+}
+function hook(e) {
+  e.hooker = false;
+  const origin = cam.position.clone().setY(1.65);
+  const target = e.p
+    .clone()
+    .lerp(origin, 1.65 / e.p.distanceTo(origin.clone().setY(0)))
+    .setY(1.65);
+  grab = { e, origin, target, time: 0, hits: 0 };
+  aim = false;
+  reload = jump = vy = swing = 0;
+  click(430);
+}
+function pull(dt) {
+  const g = grab;
+  g.time += dt;
+  const { e, time, origin, target } = g;
+  const arm = e.p.clone().setY(1.65);
+  const look = arm.clone().sub(origin);
+  yaw = Math.atan2(-look.x, -look.z);
+  pitch = 0.07;
+  cam.position.lerpVectors(
+    origin,
+    target,
+    T.MathUtils.smoothstep(time, 0.22, 0.62),
+  );
+  const tip = arm.clone().lerp(cam.position, Math.min(1, time / 0.22) * 0.86);
+  tip.y -= 0.27;
+  const span = tip.clone().sub(arm);
+  const link = new T.Object3D();
+  chain.visible = barb.visible = time < 0.62;
+  barb.position.copy(tip);
+  barb.rotation.y = yaw;
+  chain.count = Math.min(100, Math.ceil(span.length() / 0.106));
+  for (let i = 0; i < chain.count; i++) {
+    link.position.copy(arm).addScaledVector(span, i / chain.count);
+    link.rotation.set(i % 2 ? 1.35 : 0, yaw + pi / 2, 0, "YXZ");
+    link.updateMatrix();
+    chain.setMatrixAt(i, link.matrix);
+  }
+  chain.instanceMatrix.needsUpdate = true;
+  if (time < 0.62) {
+    $("stun").textContent = "ХУК!";
+    return;
+  }
+  const elapsed = time - 0.62;
+  if (!g.hits) {
+    $("blood").style.backgroundImage = "url(" + splash + ")";
+    $("blood").classList.add("grabbed");
+  }
+  $("stun").textContent =
+    "ОГЛУШЕНИЕ  ·  " + Math.max(0, 3 - elapsed).toFixed(1) + " С";
+  if (elapsed >= g.hits * 0.5 && g.hits < 6) {
+    g.hits++;
+    hurt = 0.55;
+    hp = Math.max(0, hp - 4 - Math.floor(wave / 4));
+    click(130);
+    if (!hp) {
+      stop(true);
+      return;
+    }
+  }
+  if (elapsed >= 3) {
+    release();
+    immunity = 4;
+    e.attack = 0.8;
+  }
+}
+
 let keys = {},
   actors = [],
   wave,
@@ -504,9 +612,10 @@ function spawn() {
   e.root.rotation.set(0, 0, 0);
   e.shade.visible = true;
   Object.assign(e, {
-    hp: 3 + Math.floor(wave / 4),
+    hp: 3 + Math.floor((wave - 1) / 3),
     dead: 0,
-    speed: 1.55 + Math.min(3, wave * 0.19) + rand() * 0.45,
+    speed: 2.62 + Math.min(3.6, wave * 0.26) + rand() * 0.5,
+    hooker: rand() < 0.05,
     attack: 0.55,
     step: 0,
     stagger: 0,
@@ -549,6 +658,11 @@ function updateBest() {
 function start() {
   if (!paused) {
     for (let a of actors) a.root.visible = false;
+    release();
+    loot.clear();
+    melee = false;
+    immunity = jump = vy = swing = healTime = 0;
+    $("heal").textContent = "";
     hp = 100;
     ammo = 30;
     wave =
@@ -586,6 +700,7 @@ function start() {
 function stop(dead = false) {
   if (!playing) return;
   playing = false;
+  knife.visible = false;
   paused = !dead;
   keys = {};
   aim = fireHeld = false;
@@ -621,7 +736,7 @@ document.onpointerlockchange = () => {
 };
 window.onblur = () => stop();
 window.onmousemove = (e) => {
-  if (!playing) return;
+  if (!playing || grab) return;
   let speed = Number($("sense").value) * 0.00005 * (aim ? 0.58 : 1);
   yaw -= e.movementX * speed;
   pitch = T.MathUtils.clamp(pitch - e.movementY * speed, -1.34, 1.34);
@@ -629,7 +744,7 @@ window.onmousemove = (e) => {
 window.onmousedown = (e) => {
   if (playing) {
     if (e.button === 0) fireHeld = true;
-    if (e.button === 2) aim = true;
+    if (e.button === 2 && !melee && !grab) aim = true;
   }
 };
 window.onmouseup = (e) => {
@@ -638,7 +753,7 @@ window.onmouseup = (e) => {
 };
 window.oncontextmenu = (e) => e.preventDefault();
 function loadGun() {
-  if (!reload && ammo < 30) {
+  if (!melee && !grab && !reload && ammo < 30) {
     reload = 1.55;
     click();
   }
@@ -647,6 +762,12 @@ window.onkeydown = (e) => {
   if (!playing) return;
   keys[e.code] = 1;
   if (e.code === "Escape") stop();
+  if (e.code === "Digit1") equip(false);
+  if (e.code === "Digit2") equip(true);
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!grab && !e.repeat && !jump && !vy) vy = 6.9;
+  }
   if (e.code === "KeyR") loadGun();
 };
 window.onkeyup = (e) => (keys[e.code] = 0);
@@ -658,17 +779,23 @@ for (let i = 0; i < 32; i++) {
 }
 let particle = 0;
 function shoot() {
-  if (!ammo) {
-    loadGun();
-    return;
+  if (melee) {
+    swing = 0.41;
+    cooldown = 0.47;
+    click(2500);
+  } else {
+    if (!ammo) {
+      loadGun();
+      return;
+    }
+    shot();
+    ammo--;
+    cooldown = 0.109;
+    kick = 1;
   }
-  shot();
-  ammo--;
-  cooldown = 0.109;
-  kick = 1;
   let ray = new T.Ray(cam.position, cam.getWorldDirection(new V())),
     point = new V(),
-    dist = 50,
+    dist = melee ? 2.45 : 50,
     victim,
     headshot = false;
   for (let e of actors) {
@@ -679,7 +806,10 @@ function shoot() {
       [e.p.clone().setY(1.45), 0.86, false],
       [e.p.clone().setY(0.68), 0.62, false],
     ]) {
-      let p = ray.intersectSphere(new T.Sphere(center, radius), new V());
+      let p = ray.intersectSphere(
+        new T.Sphere(center, radius + (melee ? 0.29 : 0)),
+        new V(),
+      );
       if (p && cam.position.distanceTo(p) < dist) {
         victim = e;
         point.copy(p);
@@ -689,7 +819,7 @@ function shoot() {
     }
   }
   if (!victim) return;
-  victim.hp -= headshot ? 4 : 1;
+  victim.hp -= melee ? 5 : headshot ? 4 : 1;
   victim.stagger = 0.13;
   marker = 0.14;
   $("cross").style.color = headshot ? "#ff3e1c" : "#fff";
@@ -704,6 +834,7 @@ function shoot() {
   if (victim.hp <= 0) {
     victim.dead = 0.001;
     victim.shade.visible = false;
+    if (rand() < 0.3) loot.drop(victim.p);
     kills++;
     say("enemy_die");
     $("cross").style.color = "#ff3020";
@@ -711,6 +842,14 @@ function shoot() {
 }
 function tick(dt) {
   clock += dt;
+  immunity -= dt;
+  healTime -= dt;
+  swing = Math.max(0, swing - dt);
+  if (grab) {
+    pull(dt);
+    if (!playing) return;
+  }
+  if (healTime <= 0) $("heal").textContent = "";
   notice -= dt;
   hurt -= dt;
   marker -= dt;
@@ -732,20 +871,49 @@ function tick(dt) {
   )
     .normalize()
     .applyAxisAngle(new V(0, 1, 0), yaw);
+  if (grab) move.setScalar(0);
   cam.position
     .addScaledVector(move, dt * (aim ? 2.8 : 5.7))
     .clampScalar(-18, 18);
   let walk = move.length() * Math.sin(clock * 12);
-  cam.position.y = 1.65 + walk * 0.028;
-  cam.rotation.set(pitch + kick * 0.017, yaw, 0, "YXZ");
+  vy -= 18 * dt;
+  jump = Math.max(0, jump + vy * dt);
+  if (!jump) vy = 0;
+  cam.position.y = 1.65 + jump + walk * 0.028;
+  const gain = loot.update(cam, clock, hp, !grab);
+  if (gain) {
+    hp += gain;
+    healTime = 1.1;
+    $("heal").textContent = "✚ +" + gain + " HP";
+    click(1800);
+  }
+  cam.rotation.set(
+    pitch + kick * 0.017,
+    yaw,
+    grab ? 0.036 * Math.sin(clock * 31) : 0,
+    "YXZ",
+  );
   zoom = T.MathUtils.lerp(zoom, aim && !reload ? 1 : 0, Math.min(1, dt * 13));
   cam.fov = 75 - zoom * 24;
   cam.updateProjectionMatrix();
-  if (fireHeld && !reload && cooldown <= 0) shoot();
+  if (fireHeld && !grab && !reload && cooldown <= 0) shoot();
+  gun.visible = !melee;
+  knife.visible = melee;
+  const slash = Math.sin((swing * pi) / 0.41);
+  knife.position.set(
+    0.28 - 0.52 * slash,
+    -0.211 + walk * 0.012 + 0.13 * slash,
+    -0.56 - 0.21 * slash,
+  );
+  knife.rotation.set(
+    0.79 - 0.59 * slash,
+    0.32 + 0.91 * slash,
+    -0.63 + slash * 1.7,
+  );
   let dip = Math.sin((reload * pi) / 1.55);
   gun.position.set(
     (0.245 + walk * 0.009) * (1 - zoom),
-    -0.238 + zoom * 0.079 - dip * 0.23,
+    -0.238 + zoom * 0.061 - dip * 0.23,
     -0.52 + kick * 0.048,
   );
   gun.rotation.set(kick * 0.05 + dip * 0.47, 0.11 * (1 - zoom), dip * 0.87);
@@ -764,7 +932,7 @@ function tick(dt) {
   if (left && spawnIn <= 0 && alive.length < 10) spawn();
   if (!left && !alive.length && !rest) {
     rest = 5;
-    hp = Math.min(100, hp + 25);
+
     ammo = 30;
     reload = 0;
     updateBest();
@@ -788,14 +956,19 @@ function tick(dt) {
     dir.normalize();
     e.root.rotation.y = Math.atan2(dir.x, dir.z);
     e.stagger = Math.max(0, e.stagger - dt);
+    if (!grab && immunity <= 0 && e.hooker && d < 10 && d > 3) hook(e);
+    if (grab?.e === e) {
+      e.pose(0, 0.82 + 0.16 * Math.sin(clock * 19), 0.14);
+      continue;
+    }
     if (d > 1.85) {
       e.p.addScaledVector(dir, dt * e.speed * (e.stagger ? 0.24 : 1));
       e.step += dt * e.speed * 3;
       e.attack = 0.55;
     } else {
-      e.attack -= dt;
+      if (!grab) e.attack -= dt;
       if (e.attack <= 0) {
-        hp = Math.max(0, hp - 14);
+        hp = Math.max(0, hp - 14 - (wave - 1) * 2);
         hurt = 0.55;
         e.attack = 1.22;
         click(180);
@@ -804,7 +977,7 @@ function tick(dt) {
           return;
         }
       }
-      if (d < 1.46)
+      if (!grab && d < 1.46)
         cam.position.addScaledVector(dir, 1.46 - d).clampScalar(-18, 18);
     }
     for (let b of alive)
@@ -834,10 +1007,20 @@ function tick(dt) {
     "　 •　 УБИТО " +
     kills;
   $("life").innerHTML = "<em>✚</em> " + hp;
-  $("ammo").textContent = reload ? "ПЕРЕЗАРЯДКА" : ammo + " / 30";
-  $("blood").style.opacity = Math.max(hurt * 1.7, hp < 30 ? 0.34 : 0);
+  $("ammo").textContent = melee
+    ? "2  /  КАТАНА"
+    : reload
+      ? "ПЕРЕЗАРЯДКА"
+      : ammo + " / 30";
+  $("blood").style.opacity = Math.max(
+    grab?.time >= 0.62 ? 0.84 : 0,
+    hurt * 1.7,
+    hp < 30 ? 0.34 : 0,
+  );
   renderer.render(scene, cam);
 }
+$("play").disabled = false;
+$("label").textContent = "НАЧАТЬ РЕЙД";
 let previous = performance.now();
 function frame(t) {
   let dt = Math.min(0.09, (t - previous) / 1000);

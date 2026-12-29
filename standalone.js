@@ -17,24 +17,44 @@ html = html.replace(
     ) +
     "</style>",
 );
-if (!js || html.includes('rel="stylesheet"')) throw new Error("Missing game script or styles");
+if (!js || html.includes('rel="stylesheet"'))
+  throw new Error("Missing game script or styles");
 
 function page(assets) {
-  return html.replace("</body>", () =>
-    '<script type="module">window.files=' +
-    JSON.stringify(assets) +
-    ";\n" +
-    js.replaceAll("</script", "<\\/script") +
-    "</script></body>"
-  ) + "\n<!--\n" + read("NOTICE.txt") + "\n-->";
+  return (
+    html.replace(
+      "</body>",
+      () =>
+        '<script type="module">window.files=' +
+        JSON.stringify(assets) +
+        ";\n" +
+        js.replaceAll("</script", "<\\/script") +
+        "</script></body>",
+    ) +
+    "\n<!--\n" +
+    read("NOTICE.txt") +
+    "\n-->"
+  );
 }
 
 // GitHub Pages serves the repository root. Reuse public/ without duplicating media.
 const paths = { model: "./public/pudge_dota_2.glb" };
 const embedded = { model: data("pudge_dota_2.glb", "model/gltf-binary") };
-for (const name of ["hero_die", "enemy_die", "attack"]) {
+for (const name of ["hero_die", "enemy_die", "attack", "background_music"]) {
   paths[name] = "./public/" + name + ".mp3";
   embedded[name] = data(name + ".mp3", "audio/mpeg");
+}
+for (const name of [
+  "food1",
+  "food2",
+  "food3",
+  "food4",
+  "food5",
+  "gun",
+  "knife",
+]) {
+  paths[name] = "./public/" + name + ".glb";
+  embedded[name] = data(name + ".glb", "model/gltf-binary");
 }
 writeFileSync("index.html", page(paths));
 writeFileSync("dist/Pudge-Raid.html", page(embedded));

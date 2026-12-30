@@ -662,7 +662,7 @@ function spawn() {
   if (elite) boss.start(e);
   left--;
   spawnIn = Math.max(0.56, 2 - wave * 0.13);
-  if (shout <= 0) {
+  if ($("spawnVoice").checked && shout <= 0) {
     say("attack");
     shout = 9;
   }

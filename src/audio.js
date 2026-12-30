@@ -48,7 +48,9 @@ export function say(name) {
   if (name !== "enemy_die") voice = source;
   if (name !== "pudge_voice" && name !== "end_of_wave")
     source.playbackRate.value = 0.93 + Math.random() * 0.15;
-  source.start();
+  // attack.mp3 has a second transient at 4.1 s. End in the quiet gap.
+  if (name === "attack") source.start(0, 0, 2);
+  else source.start();
 }
 function sound(type, f, end, t, d, level, bus = music) {
   let src,

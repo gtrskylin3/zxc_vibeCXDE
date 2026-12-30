@@ -320,6 +320,7 @@ footer {
 #identity[hidden] {
   display: none;
 }
+#targetWave,
 #nickname {
   box-sizing: border-box;
   min-width: 0;
@@ -846,4 +847,28 @@ body:not(.playing) #blink {
   width: 100%;
   font-size: clamp(16px, 3.8vh, 32px);
   color: #ffdc94;
+}
+
+#jumpForm label {
+  align-items: center;
+  gap: 1em;
+}
+#jumpForm p {
+  color: #bcbcc2;
+  line-height: 1.4;
+}
+#jumpForm div {
+  display: flex;
+  gap: 12px;
+}
+#jumpForm button {
+  flex: 1;
+  padding: 12px;
+  font: 700 18px Oswald;
+}
+#jumpForm button[type="submit"] {
+  background: var(--red);
+}
+#targetWave:focus {
+  border-color: var(--red);
 }

@@ -221,7 +221,8 @@ rim.intensity = 13;
 const red = new T.PointLight(0xff2406, 6, 5);
 red.position.set(1.3, 1.7, 1.4);
 scene.add(red);
-let playing = false,
+let practice = false,
+  playing = false,
   best = 0;
 try {
   best = +localStorage.raidBest || 0;
@@ -694,6 +695,7 @@ function nextWave() {
   message((wave % 5 === 0 ? "БОСС • ВОЛНА " : "ВОЛНА ") + wave, 1.35);
 }
 function updateBest() {
+  if (practice) return;
   best = Math.max(best, kills);
   try {
     localStorage.raidBest = best;
@@ -710,18 +712,19 @@ function updateBest() {
           ? "УБИЙСТВА"
           : "УБИЙСТВ");
 }
-function start() {
-  if (!paused) {
+function start(target = null) {
+  if (!paused || target !== null) {
     if (!beginRaid()) return;
+    practice = target !== null;
     boss.reset();
     $("nickname").blur();
     for (let a of actors) a.root.visible = false;
     release();
     loot.clear();
     weapon = 1;
-    flame.reset();
-    unlockBlink(false);
-    swordOwned = false;
+    flame.reset(target > 10);
+    unlockBlink(target > 15);
+    swordOwned = target > 20;
     sword.cancel();
     rewardTime = 0;
     $("reward").textContent = "";
@@ -731,8 +734,8 @@ function start() {
     $("heal").textContent = "";
     hp = 100;
     ammo = 30;
-    wave =
-      kills =
+    wave = (target ?? 1) - 1;
+    kills =
       yaw =
       pitch =
       kick =
@@ -877,7 +880,28 @@ $("blink").onpointerdown = (e) => {
   e.preventDefault();
   tryBlink();
 };
+const panel = $("wavePanel");
+const waveInput = $("targetWave");
+$("cancelJump").onclick = () => panel.close();
+$("jumpForm").onsubmit = (e) => {
+  e.preventDefault();
+  const target = waveInput.valueAsNumber;
+  if (!Number.isSafeInteger(target) || target < 1) return;
+  panel.close();
+  if (!$("nickname").value.trim()) $("nickname").value = "Игрок";
+  start(target);
+};
 window.onkeydown = (e) => {
+  if (e.ctrlKey && e.shiftKey && e.code === "F8") {
+    e.preventDefault();
+    if (e.repeat || $("death").open || panel.open) return;
+    $("settings").close();
+    if (playing) stop();
+    waveInput.value = paused ? wave : 1;
+    panel.showModal();
+    waveInput.select();
+    return;
+  }
   if (!playing) return;
   keys[e.code] = 1;
   if (e.code === "Escape") stop();

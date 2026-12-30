@@ -89,12 +89,13 @@ export async function makeFlame(arena, cam) {
     light.intensity = 0;
     roar(false);
   }
-  function reset() {
+  function reset(unlocked = false) {
     silence();
     mixer.setTime(0);
     owned = pickup.visible = mount.visible = false;
     remaining = pulse = 0;
     fuel = duration;
+    if (unlocked) grant();
   }
   reset();
   function drop(position) {
@@ -119,6 +120,11 @@ export async function makeFlame(arena, cam) {
       ) > 2
     )
       return false;
+    grant();
+    click(1200);
+    return true;
+  }
+  function grant() {
     owned = true;
     pickup.visible = false;
     mount.add(model);
@@ -126,8 +132,6 @@ export async function makeFlame(arena, cam) {
     model.scale.setScalar(0.008);
     model.position.set(0, 0, 0);
     model.rotation.y = Math.PI;
-    click(1200);
-    return true;
   }
   function update(dt, clock, active, firing, portrait, walk, actors, hit) {
     if (remaining > 0) {

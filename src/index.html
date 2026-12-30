@@ -146,9 +146,33 @@
       <p id="result"></p>
       <button id="back">ВЕРНУТЬСЯ В МЕНЮ</button>
     </dialog>
+    <dialog id="wavePanel" aria-labelledby="waveTitle">
+      <form id="jumpForm">
+        <h2 id="waveTitle">АДМИН-ПАНЕЛЬ</h2>
+        <label
+          >Номер волны<input
+            id="targetWave"
+            type="number"
+            min="1"
+            max="4503599627370494"
+            step="1"
+            required
+            autofocus
+        /></label>
+        <p>
+          Начнётся новый рейд с наградами за предыдущие волны. Рекорд не
+          изменится.
+        </p>
+        <div>
+          <button id="cancelJump" type="button">Отмена</button>
+          <button type="submit">Перейти</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="settings">
       <button id="close">×</button>
       <h2>НАСТРОЙКИ</h2>
+      <p>Админ-панель · Ctrl + Shift + F8</p>
       <label>Музыка<input type="range" id="music" value="45" /></label>
       <label>Эффекты<input type="range" id="effects" value="75" /></label>
       <label

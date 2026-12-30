@@ -77,6 +77,7 @@ export function enemyName() {
   return names[Math.floor(Math.random() * names.length)];
 }
 const icons = {
+  sword: "M0 12h12V7h3v2L51 1l7 3-5 5-37 7v3h-3v-4L1 18z",
   flame:
     "M1 7h6V4h12v3h18v5H19v6h-5v-6h-4l-3 5H3l2-5H1zM39 10Q44 2 53 3l-3 3 8 3-7 2 4 5Q44 17 39 10z",
   gun: "M1 8h5v-2h10V3h9v3h15v2h17v3H40v2H29v5H18v-6h-4l-3 6H7l2-7H6v3H1z",
@@ -115,7 +116,13 @@ export function frag(name, weapon, head, jump, clock) {
   row.innerHTML =
     "<span></span>" +
     icon(
-      weapon === 3 ? icons.flame : weapon === 2 ? icons.knife : icons.gun,
+      weapon === 4
+        ? icons.sword
+        : weapon === 3
+          ? icons.flame
+          : weapon === 2
+            ? icons.knife
+            : icons.gun,
       58,
     ) +
     (head ? icon(icons.head, 25) : "") +

@@ -1,3 +1,4 @@
+import { makeSword, blink, unlockBlink, updateBlink } from "./rewards.js";
 import { makeFlame } from "./flame.js";
 import { makeBlood } from "./blood.js";
 import { setupFullscreen } from "./fullscreen.js";
@@ -439,13 +440,16 @@ cam.add(knife);
 knife.visible = false;
 loadLabel.textContent = "СНАРЯЖЕНИЕ…";
 const blood = makeBlood(arena, base);
-const [loot, flame] = await Promise.all([
+const [loot, flame, sword] = await Promise.all([
   makeLoot(arena),
   makeFlame(arena, cam),
+  makeSword(cam),
   weaponSlot("gun", gun),
   weaponSlot("knife", knife),
 ]).catch(loadError);
-let weapon = 1,
+let swordOwned = false,
+  rewardTime = 0,
+  weapon = 1,
   swing = 0,
   jump = 0,
   vy = 0,
@@ -453,11 +457,21 @@ let weapon = 1,
   grab = null,
   immunity = 0;
 function cycle(step) {
-  const count = flame.owned ? 3 : 2;
-  equip(((weapon - 1 + step + count) % count) + 1);
+  let slot = weapon;
+  do {
+    slot = ((slot - 1 + step + 4) % 4) + 1;
+  } while ((slot === 3 && !flame.owned) || (slot === 4 && !swordOwned));
+  equip(slot);
 }
 function equip(slot) {
-  if (grab || weapon === slot || (slot === 3 && !flame.owned)) return;
+  if (
+    grab ||
+    weapon === slot ||
+    (slot === 3 && !flame.owned) ||
+    (slot === 4 && !swordOwned)
+  )
+    return;
+  sword.cancel();
   weapon = slot;
   aim = false;
   controls.sync(aim, weapon !== 1);
@@ -706,6 +720,11 @@ function start() {
     loot.clear();
     weapon = 1;
     flame.reset();
+    unlockBlink(false);
+    swordOwned = false;
+    sword.cancel();
+    rewardTime = 0;
+    $("reward").textContent = "";
     blood.clear();
     $("pickup").textContent = "";
     immunity = jump = vy = swing = healTime = 0;
@@ -751,6 +770,7 @@ function stop(dead = false) {
   playing = false;
   knife.visible = false;
   flame.hide();
+  sword.cancel();
   paused = !dead;
   $("identity").hidden = paused;
   controls.reset();
@@ -850,6 +870,13 @@ const controls = createTouchControls({
     }
   },
 });
+function tryBlink() {
+  if (playing && !grab) blink(cam.position, yaw);
+}
+$("blink").onpointerdown = (e) => {
+  e.preventDefault();
+  tryBlink();
+};
 window.onkeydown = (e) => {
   if (!playing) return;
   keys[e.code] = 1;
@@ -857,6 +884,8 @@ window.onkeydown = (e) => {
   if (e.code === "Digit1") equip(1);
   if (e.code === "Digit2") equip(2);
   if (e.code === "Digit3") equip(3);
+  if (e.code === "Digit4") equip(4);
+  if (e.code === "KeyZ" && !e.repeat) tryBlink();
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) tryJump();
@@ -922,6 +951,19 @@ function hit(victim, damage, point, headshot, spray) {
       flame.drop(victim.p);
       $("pickup").textContent = "ОГНЕМЁТ • ПОДОЙДИ К ОРАНЖЕВОМУ КОЛЬЦУ";
     }
+    if (victim.elite && (wave === 15 || wave === 20)) {
+      rewardTime = 4;
+      if (wave === 15) {
+        unlockBlink(true);
+        $("reward").textContent = mobile
+          ? "БЛИНК • НАЖМИ НА КИНЖАЛ"
+          : "БЛИНК • НАЖМИ Z";
+      } else {
+        swordOwned = true;
+        equip(4);
+        $("reward").textContent = "МЕЧ БЕРСЕРКА • ОТКРЫТ";
+      }
+    }
     blood.shatter(victim);
     victim.root.visible = false;
     victim.dead = true;
@@ -935,6 +977,8 @@ function hit(victim, damage, point, headshot, spray) {
 function tick(dt) {
   clock += dt;
   expire(clock);
+  updateBlink(dt);
+  if (rewardTime > 0 && (rewardTime -= dt) <= 0) $("reward").textContent = "";
   weather.update(clock);
   immunity -= dt;
   healTime -= dt;
@@ -1002,7 +1046,11 @@ function tick(dt) {
     !reload &&
     cooldown <= 0;
   flame.update(dt, clock, weapon === 3, firing, portrait, walk, actors, hit);
-  if (weapon !== 3 && firing) shoot();
+  if (weapon <= 2 && firing) shoot();
+  if (weapon === 4) {
+    if (grab) sword.cancel();
+    else sword.update(dt, walk, portrait, firing, actors, yaw, hit);
+  }
   controls.tap = false;
   gun.visible = weapon === 1;
   knife.visible = weapon === 2;
@@ -1116,13 +1164,15 @@ function tick(dt) {
     kills;
   $("life").innerHTML = "<em>✚</em> " + hp;
   $("ammo").textContent =
-    weapon === 3
-      ? flame.hud
-      : weapon === 2
-        ? "2  /  КАТАНА"
-        : reload
-          ? "ПЕРЕЗАРЯДКА"
-          : ammo + " / 30";
+    weapon === 4
+      ? "4 / БЕРСЕРК"
+      : weapon === 3
+        ? flame.hud
+        : weapon === 2
+          ? "2  /  КАТАНА"
+          : reload
+            ? "ПЕРЕЗАРЯДКА"
+            : ammo + " / 30";
   $("blood").style.opacity = Math.max(
     grab?.time >= 0.62 ? 0.84 : 0,
     hurt * 1.7,

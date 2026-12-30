@@ -58,6 +58,7 @@ for (const name of [
   "food4",
   "food5",
   "flamethrower_animated",
+  "dragon_slayer_bloodstained",
   "gun",
   "knife",
 ]) {

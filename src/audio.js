@@ -118,3 +118,23 @@ export function roar(on) {
   flameLoop.connect(filter).connect(fx);
   flameLoop.start();
 }
+
+export function whoosh(teleport) {
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource(),
+    filter = ctx.createBiquadFilter(),
+    gain = ctx.createGain();
+  src.buffer = noise;
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(teleport ? 420 : 1900, t);
+  filter.frequency.exponentialRampToValueAtTime(
+    teleport ? 5200 : 130,
+    t + 0.29,
+  );
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(0.68, t + 0.1);
+  gain.gain.linearRampToValueAtTime(0, t + 0.34);
+  src.connect(filter).connect(gain).connect(fx);
+  src.start(t);
+  src.stop(t + 0.34);
+}

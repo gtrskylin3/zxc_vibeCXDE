@@ -1,3 +1,4 @@
+import { beginRating, creditPudge, ratingResult } from "./rating.js";
 import { makeGhouls } from "./ghouls.js";
 import { makeSword, blink, unlockBlink, updateBlink } from "./rewards.js";
 import { makeFlame } from "./flame.js";
@@ -25,6 +26,7 @@ function inputMode(useTouch) {
   document.body.classList.toggle("mobile", mobile);
 }
 inputMode(mobile);
+beginRating();
 if (!mobile) document.getElementById("nickname").focus();
 const V = T.Vector3,
   renderer = new T.WebGLRenderer({ antialias: true, alpha: true }),
@@ -742,6 +744,7 @@ function start(target = null) {
   if (!paused || target !== null) {
     if (!beginRaid()) return;
     practice = target !== null;
+    beginRating();
     boss.reset();
     $("nickname").blur();
     for (let a of actors) a.root.visible = false;
@@ -829,6 +832,7 @@ function stop(dead = false) {
   if (dead) {
     say("hero_die");
     gameOver(wave, kills);
+    $("ratingResult").textContent = ratingResult(practice);
   }
 }
 $("play").onpointerdown = (e) => {
@@ -920,7 +924,7 @@ $("jumpForm").onsubmit = (e) => {
 window.onkeydown = (e) => {
   if (e.ctrlKey && e.shiftKey && e.code === "F8") {
     e.preventDefault();
-    if (e.repeat || $("death").open || panel.open) return;
+    if (e.repeat || $("ranks").open || $("death").open || panel.open) return;
     $("settings").close();
     if (playing) stop();
     waveInput.value = paused ? wave : 1;
@@ -1025,6 +1029,7 @@ function hit(victim, damage, point, headshot, spray) {
     if (victim.shade) victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
     kills++;
+    if (!practice && !victim.ghoul) creditPudge(victim.elite);
     say("enemy_die");
     $("cross").style.color = "#ff3020";
   }

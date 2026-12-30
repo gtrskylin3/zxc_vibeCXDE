@@ -4,7 +4,12 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg?inline" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    sizes="any"
+    href="./favicon.svg?inline"
+  />
   <title>PUDGE RAID — Оборона</title>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,6 +19,33 @@
     <div id="shade"></div>
     <div id="sparks"></div>
     <div id="screenHint" role="status" hidden></div>
+    <button
+      id="profile"
+      aria-haspopup="dialog"
+      aria-controls="ranks"
+      title="Звания и рейтинг"
+    >
+      <img id="rankIcon" alt="" />
+      <span class="rankInfo">
+        <span id="profileName"></span>
+        <span class="rankLine"
+          ><span id="rankName"></span><span id="rankScore"></span
+        ></span>
+        <span class="rankBar"><span id="rankFill"></span></span>
+      </span>
+    </button>
+    <dialog id="ranks" aria-labelledby="rankTitle">
+      <button id="closeRanks" aria-label="Закрыть">×</button>
+      <h2 id="rankTitle">РЕЙТИНГ</h2>
+      <p id="rankTotal"></p>
+      <p id="rankNext"></p>
+      <ol id="rankList"></ol>
+      <p>Пудж +10 MMR · Босс +50 MMR</p>
+      <small
+        >Гули и тренировки не дают очков. Рейтинг сохраняется для каждого ника в
+        этом браузере.</small
+      >
+    </dialog>
     <div id="tools">
       <button id="fullscreen" aria-label="На весь экран" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -84,6 +116,11 @@
       <div id="blood"></div>
       <div id="stun"></div>
       <div id="heal"></div>
+      <div id="promotion" hidden role="status">
+        <img id="promotionIcon" alt="" /><span
+          >НОВОЕ ЗВАНИЕ<span id="promotionName"></span
+        ></span>
+      </div>
       <div id="pickup"></div>
       <div id="reward"></div>
       <div id="blinkFx"></div>
@@ -146,6 +183,7 @@
       <h2 id="wasted">потрачено</h2>
       <div>МИССИЯ ПРОВАЛЕНА</div>
       <p id="result"></p>
+      <p id="ratingResult"></p>
       <button id="back">ВЕРНУТЬСЯ В МЕНЮ</button>
     </dialog>
     <dialog id="wavePanel" aria-labelledby="waveTitle">

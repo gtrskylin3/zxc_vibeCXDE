@@ -1,6 +1,6 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
+const maxGhouls = 25;
 import { enemyName } from "./raid.js";
 
 // One tapered ribbon with a hot outer edge, shared by every spinning ghoul.
@@ -64,19 +64,70 @@ export async function makeGhouls(arena, cam) {
   pose("Chr_LUpLeg_14", -0.42, 0, 0.24);
   pose("Chr_LLeg_15", 0.56, 0, 0);
   pose("Chr_RUpLeg_18", 0.15, 0, -0.3);
-  const trail = spinTrail(),
+  // The rig holds one pose. Bake it once and draw all bodies in batches.
+  scene.updateMatrixWorld(true);
+  const batches = [],
     pool = [];
+  const point = new T.Vector3();
+  scene.traverse((m) => {
+    if (!m.isMesh) return;
+    const geometry = m.geometry.clone();
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld);
+      pos.setXYZ(i, point.x, point.y, point.z);
+    }
+    geometry.deleteAttribute("skinIndex");
+    geometry.deleteAttribute("skinWeight");
+    geometry.deleteAttribute("tangent");
+    geometry.computeVertexNormals();
+    const batch = new T.InstancedMesh(geometry, m.material, maxGhouls);
+    batch.frustumCulled = false;
+    batch.count = 0;
+    batches.push(batch);
+    arena.add(batch);
+  });
+  function sync() {
+    let count = 0;
+    for (const g of pool) {
+      if (!g.root.visible) continue;
+      g.root.updateMatrix();
+      for (const batch of batches) batch.setMatrixAt(count, g.root.matrix);
+      count++;
+    }
+    for (const batch of batches) {
+      batch.count = count;
+      batch.visible = count > 0;
+      if (count) batch.instanceMatrix.needsUpdate = true;
+    }
+  }
+  const trail = spinTrail();
   function create() {
     const root = new T.Group(),
-      body = clone(scene),
       head = new T.Object3D();
     head.position.y = 1.9;
-    root.add(body, trail.clone(), head);
+    root.add(trail.clone(), head);
     arena.add(root);
-    return { ghoul: true, root, body, head, p: root.position };
+    return { ghoul: true, root, body: root, head, p: root.position };
   }
   function summon(actors, wave, yaw) {
-    const count = Math.min(6, 3 + Math.floor(wave / 10));
+    const count = Math.min(maxGhouls, 3 * 2 ** Math.min(4, wave / 5 - 1));
+    // Separate grid slots keep even a full summon clear of a cornered player.
+    const slots = [];
+    for (let x = -16; x <= 16; x += 4)
+      for (let z = -16; z <= 16; z += 4) {
+        const dx = x - cam.position.x,
+          dz = z - cam.position.z,
+          r = Math.hypot(dx, dz);
+        if (r < 8) continue;
+        const facing = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / r;
+        slots.push({
+          x,
+          z,
+          score: Math.abs(r - 12) - facing * 3 + Math.random(),
+        });
+      }
+    slots.sort((a, b) => a.score - b.score);
     for (let i = 0; i < count; i++) {
       if (!pool[i]) {
         pool.push(create());
@@ -93,22 +144,7 @@ export async function makeGhouls(arena, cam) {
         stagger: 0,
       });
       g.root.visible = true;
-      let angle = yaw + (i - (count - 1) / 2) * 0.49;
-      for (let j = 0; j < 20; j++) {
-        g.p
-          .set(-Math.sin(angle) * 12, 0, -Math.cos(angle) * 12)
-          .add(cam.position)
-          .setY(0)
-          .clampScalar(-18, 18);
-        if (
-          g.p.distanceTo(cam.position) > 8 &&
-          !pool.some(
-            (b) => b !== g && b.root.visible && g.p.distanceTo(b.p) < 3,
-          )
-        )
-          break;
-        angle += 0.81;
-      }
+      g.p.set(slots[i].x, 0, slots[i].z);
     }
   }
   function update(g, dt, wave) {
@@ -126,7 +162,7 @@ export async function makeGhouls(arena, cam) {
       if (other === g || !other.root.visible) continue;
       const x = g.p.x - other.p.x,
         z = g.p.z - other.p.z,
-        r = Math.hypot(x, z);
+        r = Math.sqrt(x * x + z * z);
       if (r > 0 && r < 2.8) {
         g.p.x += (x / r) * (2.8 - r) * dt * 4;
         g.p.z += (z / r) * (2.8 - r) * dt * 4;
@@ -142,6 +178,7 @@ export async function makeGhouls(arena, cam) {
   }
   return {
     summon,
+    sync,
     update,
     remaining: () => pool.filter((g) => g.root.visible).length,
   };

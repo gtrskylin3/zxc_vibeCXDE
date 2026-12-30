@@ -252,6 +252,8 @@ export function makeBoss(arena, cam, radial) {
     elapsed = hits = 0;
     $("warning").textContent =
       {
+        hook: "ХУК • ВЫЙДИ ИЗ КРУГА",
+        drain: "БОСС ВЫСАСЫВАЕТ ЗДОРОВЬЕ",
         ascend: "ПРИЗЫВ ГУЛЕЙ",
         descend: "БОСС ВОЗВРАЩАЕТСЯ",
         charge: "ЛАЗЕР • УЙДИ С ЛИНИИ ОГНЯ",
@@ -282,7 +284,11 @@ export function makeBoss(arena, cam, radial) {
     from.copy(e.p);
     change("ascend");
   }
-  function update(e, dt, ghouls, actors, wave, yaw) {
+  function drain(e) {
+    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025);
+    $("bossHP").value = e.hp;
+  }
+  function update(e, dt, ghouls, actors, wave, yaw, hook) {
     elapsed += dt;
     const p = e.p;
     let damage = 0;
@@ -317,8 +323,22 @@ export function makeBoss(arena, cam, radial) {
       change("idle");
     }
     if (phase === "idle" && elapsed >= 1.55) {
-      target.copy(cam.position).y -= 0.68;
-      change("charge");
+      target.copy(cam.position).setY(0);
+      change("hook");
+    } else if (phase === "hook" && elapsed >= 1) {
+      const d = Math.hypot(cam.position.x - p.x, cam.position.z - p.z);
+      const caught =
+        d >= 3.4 &&
+        d <= 16 &&
+        Math.hypot(cam.position.x - target.x, cam.position.z - target.z) <= 1.5;
+      change(caught ? "drain" : "afterHook");
+      if (caught) hook(e);
+    } else if (phase === "drain" || phase === "afterHook") {
+      if (phase === "drain") change("afterHook");
+      if (elapsed >= 0.6) {
+        target.copy(cam.position).y -= 0.68;
+        change("charge");
+      }
     } else if (phase === "charge" && elapsed >= 1.2) change("laser");
     else if (phase === "laser" && elapsed >= 0.85) change("recover");
     else if (phase === "recover" && elapsed >= 1.1) {
@@ -362,7 +382,8 @@ export function makeBoss(arena, cam, radial) {
       phase === "air" ? 0.92 : 0,
       phase === "launch" ? 0.4 : 0.06,
     );
-    ring.visible = phase === "air" || phase === "launch";
+    ring.visible = phase === "air" || phase === "launch" || phase === "hook";
+    ring.scale.setScalar(phase === "hook" ? 1.5 / 4 : 1);
     if (ring.visible) ring.position.copy(target).setY(0.055);
     e.head.getWorldPosition(head);
     right.crossVectors(up, forward);
@@ -407,5 +428,5 @@ export function makeBoss(arena, cam, radial) {
     }
     return damage;
   }
-  return { start, reset, update, summon };
+  return { start, reset, update, summon, drain };
 }

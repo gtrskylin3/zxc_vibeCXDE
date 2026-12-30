@@ -488,7 +488,7 @@ window.onwheel = (e) => {
 const chain = new T.InstancedMesh(
   new T.TorusGeometry(0.065, 0.017, 5, 10),
   steel,
-  100,
+  160,
 );
 chain.frustumCulled = false;
 chain.visible = false;
@@ -524,7 +524,10 @@ function hook(e) {
   const origin = cam.position.clone().setY(1.65);
   const target = e.p
     .clone()
-    .lerp(origin, 1.65 / e.p.distanceTo(origin.clone().setY(0)))
+    .lerp(
+      origin,
+      (e.elite ? 3.4 : 1.65) / e.p.distanceTo(origin.clone().setY(0)),
+    )
     .setY(1.65);
   grab = { e, origin, target, time: 0, hits: 0 };
   aim = false;
@@ -539,7 +542,7 @@ function pull(dt) {
   const arm = e.p.clone().setY(1.65);
   const look = arm.clone().sub(origin);
   yaw = Math.atan2(-look.x, -look.z);
-  pitch = 0.07;
+  pitch = e.elite ? 0.38 : 0.07;
   cam.position.lerpVectors(
     origin,
     target,
@@ -552,7 +555,10 @@ function pull(dt) {
   chain.visible = barb.visible = time < 0.62;
   barb.position.copy(tip);
   barb.rotation.y = yaw;
-  chain.count = Math.min(100, Math.ceil(span.length() / 0.106));
+  chain.count = Math.min(
+    chain.instanceMatrix.count,
+    Math.ceil(span.length() / 0.106),
+  );
   for (let i = 0; i < chain.count; i++) {
     link.position.copy(arm).addScaledVector(span, i / chain.count);
     link.rotation.set(i % 2 ? 1.35 : 0, yaw + pi / 2, 0, "YXZ");
@@ -573,6 +579,7 @@ function pull(dt) {
     "ОГЛУШЕНИЕ  ·  " + Math.max(0, 3 - elapsed).toFixed(1) + " С";
   if (elapsed >= g.hits * 0.5 && g.hits < 6) {
     g.hits++;
+    if (e.elite) boss.drain(e);
     hurt = 0.55;
     hp = Math.max(0, hp - 4 - Math.floor(wave / 4));
     click(130);
@@ -1142,10 +1149,11 @@ function tick(dt) {
   }
   for (let e of actors) {
     if (!e.root.visible) continue;
+    if (e.elite && grab?.e === e) continue;
     if (e.elite || e.ghoul) {
       const damage = e.ghoul
         ? ghouls.update(e, dt, wave)
-        : boss.update(e, dt, ghouls, actors, wave, yaw);
+        : boss.update(e, dt, ghouls, actors, wave, yaw, hook);
       if (damage) {
         hp = Math.max(0, hp - damage);
         hurt = 0.55;
@@ -1202,6 +1210,7 @@ function tick(dt) {
       -e.stagger * 2,
     );
   }
+  ghouls.sync();
   $("notice").textContent = notice > 0 ? $("notice").textContent : "";
   $("cross").textContent = marker > 0 ? "×" : "+";
   if (marker <= 0) $("cross").style.color = "white";

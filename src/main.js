@@ -1,3 +1,12 @@
+import {
+  initOnline,
+  readyToPlay,
+  prepareRaid,
+  starting,
+  abandonRaid,
+  finishRaid,
+  countKill,
+} from "./online.js";
 import { beginRating, creditPudge, ratingResult } from "./rating.js";
 import { makeGhouls } from "./ghouls.js";
 import { makeSword, blink, unlockBlink, updateBlink } from "./rewards.js";
@@ -27,6 +36,7 @@ function inputMode(useTouch) {
 }
 inputMode(mobile);
 beginRating();
+initOnline();
 if (!mobile) document.getElementById("nickname").focus();
 const V = T.Vector3,
   renderer = new T.WebGLRenderer({ antialias: true, alpha: true }),
@@ -744,6 +754,7 @@ function start(target = null) {
   if (!paused || target !== null) {
     if (!beginRaid()) return;
     practice = target !== null;
+    if (practice) abandonRaid();
     beginRating();
     boss.reset();
     $("nickname").blur();
@@ -805,6 +816,7 @@ function stop(dead = false) {
   sword.cancel();
   paused = !dead;
   $("identity").hidden = paused;
+  $("modeSwitch").hidden = paused;
   controls.reset();
   keys = {};
   aim = fireHeld = false;
@@ -833,20 +845,25 @@ function stop(dead = false) {
     say("hero_die");
     gameOver(wave, kills);
     $("ratingResult").textContent = ratingResult(practice);
+    if (!practice) finishRaid(wave);
   }
 }
 $("play").onpointerdown = (e) => {
   mobile = e.pointerType !== "mouse";
 };
 $("nickname").onpointerdown = (e) => inputMode(e.pointerType !== "mouse");
+function requestRaid() {
+  if (paused) start();
+  else prepareRaid(() => start());
+}
 $("play").onclick = () => {
   inputMode(mobile);
-  start();
+  requestRaid();
 };
 $("nickname").onkeydown = (e) => {
   if (e.key === "Enter" && !$("play").disabled) {
     e.stopPropagation();
-    start();
+    requestRaid();
   }
 };
 $("options").onclick = () => $("settings").showModal();
@@ -924,7 +941,14 @@ $("jumpForm").onsubmit = (e) => {
 window.onkeydown = (e) => {
   if (e.ctrlKey && e.shiftKey && e.code === "F8") {
     e.preventDefault();
-    if (e.repeat || $("ranks").open || $("death").open || panel.open) return;
+    if (
+      starting() ||
+      e.repeat ||
+      $("ranks").open ||
+      $("death").open ||
+      panel.open
+    )
+      return;
     $("settings").close();
     if (playing) stop();
     waveInput.value = paused ? wave : 1;
@@ -1029,7 +1053,10 @@ function hit(victim, damage, point, headshot, spray) {
     if (victim.shade) victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
     kills++;
-    if (!practice && !victim.ghoul) creditPudge(victim.elite);
+    if (!practice && !victim.ghoul) {
+      countKill(victim.elite);
+      creditPudge(victim.elite);
+    }
     say("enemy_die");
     $("cross").style.color = "#ff3020";
   }
@@ -1246,7 +1273,7 @@ function tick(dt) {
   );
   renderer.render(scene, cam);
 }
-$("play").disabled = false;
+readyToPlay();
 $("label").textContent = "НАЧАТЬ РЕЙД";
 let previous = performance.now();
 function frame(t) {

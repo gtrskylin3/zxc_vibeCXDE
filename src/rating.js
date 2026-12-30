@@ -27,6 +27,12 @@ const levels = ranks.flatMap(([name, points], rank) =>
 const $ = (id) => document.getElementById(id);
 const nickname = $("nickname");
 const scores = new Map();
+let onlineScore = null;
+export function showOnlineScore(value) {
+  onlineScore = value;
+  profile = null;
+  select();
+}
 let profile,
   score = 0,
   earned = 0,
@@ -82,6 +88,11 @@ function select() {
   const key = "raid.rating." + name.normalize("NFC").toLowerCase();
   if (key === profile) return;
   profile = key;
+  if (onlineScore !== null) {
+    score = onlineScore;
+    render();
+    return;
+  }
   score = scores.get(key) ?? 0;
   try {
     const saved = Number(localStorage.getItem(key));
@@ -93,6 +104,7 @@ nickname.addEventListener("input", select);
 $("profile").onclick = () => $("ranks").showModal();
 $("closeRanks").onclick = () => $("ranks").close();
 export function beginRating() {
+  if (onlineScore !== null) profile = null;
   select();
   earned = 0;
   $("promotion").hidden = true;
@@ -101,10 +113,12 @@ export function creditPudge(elite) {
   const gain = elite ? 50 : 10;
   score += gain;
   earned += gain;
-  scores.set(profile, score);
-  try {
-    localStorage.setItem(profile, String(score));
-  } catch {}
+  if (onlineScore === null) {
+    scores.set(profile, score);
+    try {
+      localStorage.setItem(profile, String(score));
+    } catch {}
+  }
   const previous = current;
   render();
   if (previous === current) return;

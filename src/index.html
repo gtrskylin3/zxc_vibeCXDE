@@ -54,8 +54,8 @@
       </table>
       <p>Пудж +10 MMR · Босс +50 MMR</p>
       <small
-        >Гули и тренировки не дают очков. Рейтинг сохраняется для каждого ника в
-        этом браузере.</small
+        >Гули и тренировки не дают очков. В онлайне очки сохраняются после
+        смерти. Локальный рейтинг хранится отдельно в браузере.</small
       >
     </dialog>
     <div id="tools">
@@ -80,6 +80,20 @@
         </svg>
       </button>
     </div>
+    <aside id="board" aria-label="Таблица лидеров">
+      <button
+        id="boardToggle"
+        aria-expanded="false"
+        aria-controls="boardDetails"
+      >
+        ТОП-10 <span id="modeLabel">Связь…</span>
+      </button>
+      <div id="boardDetails">
+        <ol id="leaders"></ol>
+        <p id="boardInfo">Загрузка…</p>
+        <button id="modeSwitch">Играть локально</button>
+      </div>
+    </aside>
     <main id="menu">
       <div class="tag"><i></i><i></i><i></i>ОБОРОНА ОТ ВОЛН</div>
       <h1 id="title">PUDGE<br /><em>RAID</em></h1>
@@ -97,6 +111,7 @@
       <button id="play" disabled>
         <b>▶︎</b><span id="label">ЗАГРУЗКА…</span><strong>❯❯</strong>
       </button>
+      <div id="netStatus" role="status"></div>
       <div id="record">
         <svg viewBox="0 0 24 24">
           <path

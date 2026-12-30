@@ -774,15 +774,10 @@ footer {
   left: 50%;
   transform: translateX(-50%);
   z-index: 7;
-  width: 68px;
-  height: 62px;
+  width: 80px;
+  height: 61px;
   padding: 0;
-  background: radial-gradient(
-    ellipse at 42% 60%,
-    #128aa5,
-    #022c46 53%,
-    #020817
-  );
+  background: #020817 url("./blink.jpg?inline") center / contain no-repeat;
   border: 2px solid #d5bc86;
   border-radius: 5px;
   box-shadow:
@@ -793,12 +788,6 @@ footer {
 }
 body:not(.playing) #blink {
   display: none;
-}
-#blink svg {
-  width: 100%;
-  height: 100%;
-  stroke: none;
-  filter: drop-shadow(0 0 4px #27e9ff);
 }
 #blink b {
   position: absolute;
@@ -819,7 +808,7 @@ body:not(.playing) #blink {
   font: 700 28px Oswald;
 }
 .mobile #blink {
-  width: 50px;
+  width: 60px;
   height: 46px;
   bottom: calc(var(--safe-bottom) + 4px);
 }

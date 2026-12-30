@@ -7,66 +7,74 @@ const icons = Object.keys(medals)
   .sort()
   .map((path) => medals[path]);
 const ranks = [
-  "Рекрут",
-  "Страж",
-  "Рыцарь",
-  "Герой",
-  "Легенда",
-  "Властелин",
-  "Божество",
-  "Титан",
-  "Титан крови",
+  ["Рекрут", [0, 150, 300, 460, 610]],
+  ["Страж", [770, 920, 1080, 1230, 1400]],
+  ["Рыцарь", [1540, 1700, 1850, 2000, 2150]],
+  ["Герой", [2310, 2450, 2610, 2770, 2930]],
+  ["Легенда", [3080, 3230, 3390, 3540, 3700]],
+  ["Властелин", [3850, 4000, 4150, 4300, 4460]],
+  ["Божество", [4620, 4820, 5020, 5220, 5420]],
+  ["Титан", [5620]],
 ];
-const thresholds = ranks.map((_, i) => 50 * i * (i + 1));
+const levels = ranks.flatMap(([name, points], rank) =>
+  points.map((min, step) => ({
+    rank,
+    step,
+    min,
+    label: points.length === 1 ? name : name + " " + (step + 1) + "★",
+  })),
+);
 const $ = (id) => document.getElementById(id);
 const nickname = $("nickname");
 const scores = new Map();
 let profile,
   score = 0,
   earned = 0,
-  current = 0;
+  current;
 function medal(img, index) {
   img.src = icons[index];
   img.className = "medal tier" + index;
   img.alt = "";
 }
-const rows = ranks.map((name, i) => {
-  const row = document.createElement("li");
+const rows = ranks.map(([name, points], i) => {
+  const row = $("rankRows").insertRow();
+  const label = document.createElement("th");
+  label.scope = "row";
   const img = new Image();
   medal(img, i);
-  const label = document.createElement("span");
-  label.textContent = name;
-  const points = document.createElement("span");
-  points.textContent = thresholds[i] + " MMR";
-  row.append(img, label, points);
-  $("rankList").append(row);
+  label.append(img, name);
+  row.append(label);
+  for (const min of points) {
+    const cell = row.insertCell();
+    if (points.length === 1) cell.colSpan = 5;
+    cell.textContent = points.length === 1 ? min + "+ MMR" : min;
+  }
   return row;
 });
 function render() {
-  const index = thresholds.findLastIndex((min) => score >= min);
-  if (current !== index || !$("rankIcon").hasAttribute("src")) {
-    current = index;
-    medal($("rankIcon"), current);
-    $("rankName").textContent = ranks[current];
+  const index = levels.findLastIndex((level) => score >= level.min);
+  const level = levels[index],
+    next = levels[index + 1];
+  if (current !== level) {
+    current = level;
+    medal($("rankIcon"), level.rank);
+    $("rankName").textContent = level.label;
     rows.forEach((row, i) => {
-      row.classList.toggle("current", i === current);
-      row.classList.toggle("locked", i > current);
+      row.classList.toggle("current", i === level.rank);
+      row.classList.toggle("locked", i > level.rank);
     });
+    $("rankRows")
+      .querySelector("[aria-current]")
+      ?.removeAttribute("aria-current");
+    rows[level.rank].cells[level.step + 1].setAttribute("aria-current", "true");
   }
-  const next = thresholds[current + 1];
   $("rankScore").textContent = score + " MMR";
-  const amount = next
-    ? (score - thresholds[current]) / (next - thresholds[current])
-    : 1;
+  const amount = next ? (score - level.min) / (next.min - level.min) : 1;
   $("rankFill").style.width = amount * 100 + "%";
   $("rankNext").textContent = next
-    ? "До звания «" +
-      ranks[current + 1] +
-      "» осталось " +
-      (next - score) +
-      " MMR"
+    ? "До «" + next.label + "» осталось " + (next.min - score) + " MMR"
     : "Высшее звание достигнуто";
-  $("rankTotal").textContent = ranks[current] + "  ·  " + score + " MMR";
+  $("rankTotal").textContent = level.label + "  ·  " + score + " MMR";
 }
 function select() {
   const name = nickname.value.trim();
@@ -101,8 +109,10 @@ export function creditPudge(elite) {
   render();
   if (previous === current) return;
   const banner = $("promotion");
-  medal($("promotionIcon"), current);
-  $("promotionName").textContent = ranks[current];
+  medal($("promotionIcon"), current.rank);
+  $("promotionTitle").textContent =
+    previous.rank === current.rank ? "НОВАЯ ЗВЕЗДА" : "НОВОЕ ЗВАНИЕ";
+  $("promotionName").textContent = current.label;
   banner.hidden = false;
   banner.getAnimations().forEach((a) => a.cancel());
   banner.animate(
@@ -121,7 +131,7 @@ export function ratingResult(practice) {
     : "+" +
         earned +
         " MMR за рейд  ·  " +
-        ranks[current] +
+        current.label +
         "  ·  " +
         score +
         " MMR";

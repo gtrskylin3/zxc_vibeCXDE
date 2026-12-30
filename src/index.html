@@ -39,7 +39,19 @@
       <h2 id="rankTitle">РЕЙТИНГ</h2>
       <p id="rankTotal"></p>
       <p id="rankNext"></p>
-      <ol id="rankList"></ol>
+      <table id="rankList" aria-label="Минимальный MMR для каждого звания">
+        <thead>
+          <tr>
+            <th>Звание</th>
+            <th>1 ★</th>
+            <th>2 ★</th>
+            <th>3 ★</th>
+            <th>4 ★</th>
+            <th>5 ★</th>
+          </tr>
+        </thead>
+        <tbody id="rankRows"></tbody>
+      </table>
       <p>Пудж +10 MMR · Босс +50 MMR</p>
       <small
         >Гули и тренировки не дают очков. Рейтинг сохраняется для каждого ника в
@@ -118,7 +130,7 @@
       <div id="heal"></div>
       <div id="promotion" hidden role="status">
         <img id="promotionIcon" alt="" /><span
-          >НОВОЕ ЗВАНИЕ<span id="promotionName"></span
+          ><span id="promotionTitle"></span><span id="promotionName"></span
         ></span>
       </div>
       <div id="pickup"></div>

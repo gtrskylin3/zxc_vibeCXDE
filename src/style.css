@@ -1109,7 +1109,7 @@ body:not(.playing) #blink {
   box-shadow: 0 0 7px #ffae3790;
 }
 #ranks {
-  width: min(490px, 94vw);
+  width: min(560px, 94vw);
   max-height: 90dvh;
   padding: 22px;
   background: linear-gradient(145deg, #22222c, #0d0e12);
@@ -1132,30 +1132,63 @@ body:not(.playing) #blink {
   color: #ffda8b;
 }
 #rankList {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 3px;
-  --badge: clamp(33px, 5.4vh, 56px);
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  margin: 12px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  --badge: clamp(32px, 5.4vh, 52px);
 }
-#rankList li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 1px 12px;
+#rankList thead {
+  color: #efbf65;
+}
+#rankList th {
+  font-weight: 600;
+}
+#rankList th:first-child {
+  text-align: left;
+  padding-left: 8px;
+}
+#rankList .medal {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+#rankList .tier0 {
+  margin-right: calc(6px - var(--badge) * 0.1465);
+}
+#rankList tbody tr {
   background: #ffffff08;
 }
-#rankList .current {
-  outline: 1px solid #e8ba6e;
+#rankList td:not([colspan]) {
+  width: 13%;
+}
+#rankList tbody .current {
   color: #ffe0a6;
   background: #aa7a302e;
+}
+#rankList [aria-current] {
+  background: #efbf65;
+  color: #171410;
+  border-radius: 3px;
 }
 #rankList .locked {
   color: #aaaebd;
 }
-#rankList span:last-child {
-  margin-left: auto;
-  font-size: 0.92em;
+@media (max-width: 510px) {
+  #ranks {
+    padding: 12px;
+  }
+  #rankList {
+    font-size: clamp(11px, 3.55vw, 15px);
+    --badge: 7vw;
+  }
+  #rankList th:first-child {
+    padding-left: 3px;
+  }
+  #rankList td:not([colspan]) {
+    width: 12.5%;
+  }
 }
 #promotion:not([hidden]) {
   left: 50%;

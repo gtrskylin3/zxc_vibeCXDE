@@ -1,7 +1,10 @@
 import * as T from "three";
+import { ghoulMusic } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 const names = [
+  "ДИМА МАЛИНА",
+  "ПАПА МИШИ",
   // Исходный список
   "GolovachLena",
   "GreyShark",
@@ -249,18 +252,23 @@ export function makeBoss(arena, cam, radial) {
     elapsed = hits = 0;
     $("warning").textContent =
       {
+        ascend: "ПРИЗЫВ ГУЛЕЙ",
+        descend: "БОСС ВОЗВРАЩАЕТСЯ",
         charge: "ЛАЗЕР • УЙДИ С ЛИНИИ ОГНЯ",
         launch: "ПРЫЖОК • ВЫЙДИ ИЗ КРУГА",
         air: "ПРЫЖОК",
       }[phase] || "";
   }
   function reset() {
+    ghoulMusic(false);
     effects.visible = false;
     $("boss").hidden = true;
     change("idle");
   }
   reset();
   function start(e) {
+    e.maxHp = e.hp;
+    e.summoned = false;
     change("idle");
     effects.visible = true;
     $("boss").hidden = false;
@@ -268,11 +276,46 @@ export function makeBoss(arena, cam, radial) {
     $("bossHP").max = e.hp;
     $("bossHP").value = e.hp;
   }
-  function update(e, dt) {
+  function summon(e) {
+    e.summoned = e.invulnerable = true;
+    effects.visible = false;
+    from.copy(e.p);
+    change("ascend");
+  }
+  function update(e, dt, ghouls, actors, wave, yaw) {
     elapsed += dt;
     const p = e.p;
     let damage = 0;
     $("bossHP").value = e.hp;
+    if (phase === "ascend") {
+      const t = Math.min(1, elapsed / 0.65);
+      p.y = from.y + 22 * t * t;
+      e.pose(0, 0.92, 0);
+      if (t === 1) {
+        e.body.visible = false;
+        change("minions");
+        ghouls.summon(actors, wave, yaw);
+        ghoulMusic(true);
+      } else return 0;
+    }
+    if (phase === "minions") {
+      const count = ghouls.remaining();
+      if (count) {
+        $("warning").textContent = "УНИЧТОЖЬ ГУЛЕЙ • " + count;
+        return 0;
+      }
+      ghoulMusic(false);
+      e.body.visible = true;
+      change("descend");
+    }
+    if (phase === "descend") {
+      const t = Math.min(1, elapsed / 0.68);
+      p.y = 22 * (1 - t * t);
+      if (t < 1) return 0;
+      effects.visible = true;
+      e.invulnerable = false;
+      change("idle");
+    }
     if (phase === "idle" && elapsed >= 1.55) {
       target.copy(cam.position).y -= 0.68;
       change("charge");
@@ -364,5 +407,5 @@ export function makeBoss(arena, cam, radial) {
     }
     return damage;
   }
-  return { start, reset, update };
+  return { start, reset, update, summon };
 }

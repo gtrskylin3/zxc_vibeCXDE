@@ -1,3 +1,4 @@
+import { makeGhouls } from "./ghouls.js";
 import { makeSword, blink, unlockBlink, updateBlink } from "./rewards.js";
 import { makeFlame } from "./flame.js";
 import { makeBlood } from "./blood.js";
@@ -441,10 +442,11 @@ cam.add(knife);
 knife.visible = false;
 loadLabel.textContent = "СНАРЯЖЕНИЕ…";
 const blood = makeBlood(arena, base);
-const [loot, flame, sword] = await Promise.all([
+const [loot, flame, sword, ghouls] = await Promise.all([
   makeLoot(arena),
   makeFlame(arena, cam),
   makeSword(cam),
+  makeGhouls(arena, cam),
   weaponSlot("gun", gun),
   weaponSlot("knife", knife),
 ]).catch(loadError);
@@ -638,7 +640,7 @@ function makeEnemy() {
   };
 }
 function spawn() {
-  let e = actors.find((a) => !a.root.visible);
+  let e = actors.find((a) => !a.ghoul && !a.root.visible);
   if (!e) {
     e = makeEnemy();
     actors.push(e);
@@ -658,6 +660,8 @@ function spawn() {
       break;
     angle += 1.55;
   }
+  e.body.visible = true;
+  e.invulnerable = false;
   e.root.visible = true;
   e.root.rotation.set(0, 0, 0);
   e.root.scale.setScalar(elite ? 2.45 : 1);
@@ -954,7 +958,7 @@ function shoot() {
     victim,
     headshot = false;
   for (let e of actors) {
-    if (!e.root.visible || e.dead) continue;
+    if (!e.root.visible || e.dead || e.invulnerable) continue;
     const size = e.root.scale.x;
     let head = e.head.getWorldPosition(new V());
     for (let [center, radius, headHit] of [
@@ -978,7 +982,11 @@ function shoot() {
   hit(victim, melee ? 5 : headshot ? 4 : 1, point, headshot, true);
 }
 function hit(victim, damage, point, headshot, spray) {
+  if (victim.invulnerable) return;
   victim.hp -= damage;
+  if (victim.elite && !victim.summoned && victim.hp <= victim.maxHp / 2)
+    boss.summon(victim);
+  if (victim.hp < 1e-8) victim.hp = 0;
   victim.stagger = 0.13;
   marker = 0.14;
   $("cross").style.color = headshot ? "#ff3e1c" : "#fff";
@@ -1003,10 +1011,11 @@ function hit(victim, damage, point, headshot, spray) {
         $("reward").textContent = "МЕЧ БЕРСЕРКА • ОТКРЫТ";
       }
     }
-    blood.shatter(victim);
+    if (victim.ghoul) blood.spray(point, 42, 1);
+    else blood.shatter(victim);
     victim.root.visible = false;
     victim.dead = true;
-    victim.shade.visible = false;
+    if (victim.shade) victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
     kills++;
     say("enemy_die");
@@ -1133,8 +1142,10 @@ function tick(dt) {
   }
   for (let e of actors) {
     if (!e.root.visible) continue;
-    if (e.elite) {
-      const damage = boss.update(e, dt);
+    if (e.elite || e.ghoul) {
+      const damage = e.ghoul
+        ? ghouls.update(e, dt, wave)
+        : boss.update(e, dt, ghouls, actors, wave, yaw);
       if (damage) {
         hp = Math.max(0, hp - damage);
         hurt = 0.55;
@@ -1198,7 +1209,9 @@ function tick(dt) {
     "ВОЛНА " +
     wave +
     "　 •　 ОСТАЛОСЬ " +
-    (left + actors.filter((e) => e.root.visible && !e.dead).length) +
+    (left +
+      actors.filter((e) => e.root.visible && e.body.visible && !e.dead)
+        .length) +
     "　 •　 УБИТО " +
     kills;
   $("life").innerHTML = "<em>✚</em> " + hp + (maxHp > 100 ? " / " + maxHp : "");

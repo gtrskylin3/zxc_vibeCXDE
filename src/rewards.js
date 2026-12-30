@@ -99,7 +99,7 @@ export async function makeSword(cam) {
           continue;
         hit(
           enemy,
-          enemy.hp,
+          enemy.elite ? enemy.maxHp / 5 : enemy.hp,
           enemy.p
             .clone()
             .addScaledVector(T.Object3D.DEFAULT_UP, 1.3 * enemy.root.scale.x),

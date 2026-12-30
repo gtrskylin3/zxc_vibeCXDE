@@ -86,12 +86,26 @@ export function shot() {
 export function click(f = 750) {
   sound("noise", f, 0, ctx.currentTime, 0.135, 1, fx);
 }
-const track = new Audio(
+const mainTrack = new Audio(
   window.files?.background_music ?? "./background_music.mp3",
 );
-track.loop = true;
-ctx.createMediaElementSource(track).connect(music);
+const ghoulTrack = new Audio(window.files?.ghoul_music ?? "./ghoul_music.mp3");
+for (const song of [mainTrack, ghoulTrack]) {
+  song.loop = true;
+  ctx.createMediaElementSource(song).connect(music);
+}
+let track = mainTrack,
+  running = false;
+export function ghoulMusic(on) {
+  const next = on ? ghoulTrack : mainTrack;
+  if (next === track) return;
+  track.pause();
+  track = next;
+  if (on) track.currentTime = 0;
+  if (running) track.play().catch(console.warn);
+}
 export function soundtrack(on) {
+  running = on;
   if (on) {
     ctx.resume();
     track.play().catch(console.warn);

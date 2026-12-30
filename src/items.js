@@ -82,7 +82,7 @@ export async function makeLoot(arena) {
     arena.add(item);
     drops.push(item);
   }
-  function update(cam, clock, hp, canHeal) {
+  function update(cam, clock, hp, maxHp, canHeal) {
     let gain = 0;
     for (let i = drops.length - 1; i >= 0; i--) {
       const item = drops[i],
@@ -93,14 +93,14 @@ export async function makeLoot(arena) {
       cross.quaternion.copy(cam.quaternion);
       if (
         canHeal &&
-        hp + gain < 100 &&
+        hp + gain < maxHp &&
         cam.position.y < 2.35 &&
         Math.hypot(
           item.position.x - cam.position.x,
           item.position.z - cam.position.z,
         ) < 1.45
       ) {
-        gain += Math.min(100 - hp - gain, 10 + Math.floor(Math.random() * 6));
+        gain += Math.min(maxHp - hp - gain, 10 + Math.floor(Math.random() * 6));
         remove(i);
       }
     }

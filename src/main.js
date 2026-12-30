@@ -591,6 +591,7 @@ let keys = {},
   wave,
   kills = 0,
   hp,
+  maxHp,
   ammo,
   left,
   spawnIn,
@@ -686,8 +687,22 @@ function message(s, t) {
   $("notice").textContent = s;
   notice = t;
 }
+function healthLimit(level) {
+  return Math.min(
+    Number.MAX_SAFE_INTEGER,
+    Math.round(100 * 1.25 ** Math.floor(level / 20)),
+  );
+}
 function nextWave() {
   wave++;
+  const limit = healthLimit(wave);
+  if (limit > maxHp) {
+    const bonus = limit - maxHp;
+    hp += bonus;
+    maxHp = limit;
+    healTime = 2.5;
+    $("heal").textContent = "✚ +" + bonus + " HP • МАКСИМУМ " + maxHp;
+  }
   weather.set(wave);
   left = wave % 5 === 0 ? 1 : 3 + wave * 2;
   spawnIn = 0.2;
@@ -732,9 +747,9 @@ function start(target = null) {
     $("pickup").textContent = "";
     immunity = jump = vy = swing = healTime = 0;
     $("heal").textContent = "";
-    hp = 100;
-    ammo = 30;
     wave = (target ?? 1) - 1;
+    hp = maxHp = healthLimit(wave);
+    ammo = 30;
     kills =
       yaw =
       pitch =
@@ -1047,7 +1062,7 @@ function tick(dt) {
     $("pickup").textContent = "";
     message("ОГНЕМЁТ ПОЛУЧЕН", 1.3);
   }
-  const gain = loot.update(cam, clock, hp, !grab);
+  const gain = loot.update(cam, clock, hp, maxHp, !grab);
   if (gain) {
     hp += gain;
     healTime = 1.1;
@@ -1186,7 +1201,7 @@ function tick(dt) {
     (left + actors.filter((e) => e.root.visible && !e.dead).length) +
     "　 •　 УБИТО " +
     kills;
-  $("life").innerHTML = "<em>✚</em> " + hp;
+  $("life").innerHTML = "<em>✚</em> " + hp + (maxHp > 100 ? " / " + maxHp : "");
   $("ammo").textContent =
     weapon === 4
       ? "4 / БЕРСЕРК"
@@ -1200,7 +1215,7 @@ function tick(dt) {
   $("blood").style.opacity = Math.max(
     grab?.time >= 0.62 ? 0.84 : 0,
     hurt * 1.7,
-    hp < 30 ? 0.34 : 0,
+    hp < maxHp * 0.3 ? 0.34 : 0,
   );
   renderer.render(scene, cam);
 }

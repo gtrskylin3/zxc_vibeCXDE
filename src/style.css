@@ -755,3 +755,16 @@ footer {
   border-left: 3px solid var(--red);
   pointer-events: none;
 }
+#pickup {
+  position: absolute;
+  bottom: 12%;
+  width: 100%;
+  color: #ffb33b;
+  font-size: clamp(14px, 2.4vh, 24px);
+}
+.mobile #pickup {
+  bottom: 26%;
+  left: 30%;
+  width: 40%;
+  font-size: 13px;
+}

@@ -1,3 +1,5 @@
+import { makeFlame } from "./flame.js";
+import { makeBlood } from "./blood.js";
 import { setupFullscreen } from "./fullscreen.js";
 import { createTouchControls } from "./touch.js";
 import {
@@ -436,29 +438,35 @@ const knife = new T.Group();
 cam.add(knife);
 knife.visible = false;
 loadLabel.textContent = "СНАРЯЖЕНИЕ…";
-const [loot] = await Promise.all([
+const blood = makeBlood(arena, base);
+const [loot, flame] = await Promise.all([
   makeLoot(arena),
+  makeFlame(arena, cam),
   weaponSlot("gun", gun),
   weaponSlot("knife", knife),
 ]).catch(loadError);
-let melee = false,
+let weapon = 1,
   swing = 0,
   jump = 0,
   vy = 0,
   healTime = 0,
   grab = null,
   immunity = 0;
-function equip(useKnife) {
-  if (grab || melee === useKnife) return;
-  melee = useKnife;
+function cycle(step) {
+  const count = flame.owned ? 3 : 2;
+  equip(((weapon - 1 + step + count) % count) + 1);
+}
+function equip(slot) {
+  if (grab || weapon === slot || (slot === 3 && !flame.owned)) return;
+  weapon = slot;
   aim = false;
-  controls.sync(aim, melee);
+  controls.sync(aim, weapon !== 1);
   reload = kick = swing = 0;
   cooldown = Math.max(0.16, cooldown);
   click(940);
 }
 window.onwheel = (e) => {
-  if (playing && e.deltaY) equip(!melee);
+  if (playing && e.deltaY) cycle(Math.sign(e.deltaY));
 };
 const chain = new T.InstancedMesh(
   new T.TorusGeometry(0.065, 0.017, 5, 10),
@@ -503,7 +511,7 @@ function hook(e) {
     .setY(1.65);
   grab = { e, origin, target, time: 0, hits: 0 };
   aim = false;
-  controls.sync(false, melee);
+  controls.sync(false, weapon !== 1);
   reload = jump = vy = swing = 0;
   click(430);
 }
@@ -696,7 +704,10 @@ function start() {
     for (let a of actors) a.root.visible = false;
     release();
     loot.clear();
-    melee = false;
+    weapon = 1;
+    flame.reset();
+    blood.clear();
+    $("pickup").textContent = "";
     immunity = jump = vy = swing = healTime = 0;
     $("heal").textContent = "";
     hp = 100;
@@ -729,7 +740,7 @@ function start() {
   ambient.intensity = 1.7;
   resize();
   soundtrack(true);
-  controls.sync(aim, melee);
+  controls.sync(aim, weapon !== 1);
   if (!mobile)
     renderer.domElement
       .requestPointerLock?.()
@@ -739,6 +750,7 @@ function stop(dead = false) {
   if (!playing) return;
   playing = false;
   knife.visible = false;
+  flame.hide();
   paused = !dead;
   $("identity").hidden = paused;
   controls.reset();
@@ -807,7 +819,7 @@ window.onmousedown = (e) => {
   if (mobile) return;
   if (playing) {
     if (e.button === 0) fireHeld = true;
-    if (e.button === 2 && !melee && !grab) aim = true;
+    if (e.button === 2 && weapon === 1 && !grab) aim = true;
   }
 };
 window.onmouseup = (e) => {
@@ -817,7 +829,7 @@ window.onmouseup = (e) => {
 };
 window.oncontextmenu = (e) => e.preventDefault();
 function loadGun() {
-  if (!melee && !grab && !reload && ammo < 30) {
+  if (weapon === 1 && !grab && !reload && ammo < 30) {
     reload = 1.55;
     click();
   }
@@ -830,11 +842,11 @@ const controls = createTouchControls({
   pause: () => stop(),
   jump: tryJump,
   reload: loadGun,
-  swap: () => equip(!melee),
+  swap: () => cycle(1),
   aim: () => {
-    if (!grab && !melee) {
+    if (!grab && weapon === 1) {
       aim = !aim;
-      controls.sync(aim, melee);
+      controls.sync(aim, weapon !== 1);
     }
   },
 });
@@ -842,8 +854,9 @@ window.onkeydown = (e) => {
   if (!playing) return;
   keys[e.code] = 1;
   if (e.code === "Escape") stop();
-  if (e.code === "Digit1") equip(false);
-  if (e.code === "Digit2") equip(true);
+  if (e.code === "Digit1") equip(1);
+  if (e.code === "Digit2") equip(2);
+  if (e.code === "Digit3") equip(3);
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) tryJump();
@@ -851,14 +864,8 @@ window.onkeydown = (e) => {
   if (e.code === "KeyR") loadGun();
 };
 window.onkeyup = (e) => (keys[e.code] = 0);
-let particles = [];
-for (let i = 0; i < 32; i++) {
-  let m = mesh(arena, new T.BoxGeometry(0.046, 0.046, 0.09), light);
-  m.visible = false;
-  particles.push({ m, v: new V(), age: 0 });
-}
-let particle = 0;
 function shoot() {
+  const melee = weapon === 2;
   if (melee) {
     swing = 0.41;
     cooldown = 0.47;
@@ -900,22 +907,24 @@ function shoot() {
     }
   }
   if (!victim) return;
-  victim.hp -= melee ? 5 : headshot ? 4 : 1;
+  hit(victim, melee ? 5 : headshot ? 4 : 1, point, headshot, true);
+}
+function hit(victim, damage, point, headshot, spray) {
+  victim.hp -= damage;
   victim.stagger = 0.13;
   marker = 0.14;
   $("cross").style.color = headshot ? "#ff3e1c" : "#fff";
-  for (let i = 0; i < 8; i++) {
-    let a = particles[particle++ % particles.length];
-    a.age = 0.24;
-    a.m.visible = true;
-    a.m.position.copy(point);
-    a.v.set(rand() - 0.5, rand() - 0.25, rand() - 0.5).multiplyScalar(7);
-    a.m.material = i % 3 ? paint : light;
-  }
+  if (spray) blood.spray(point, 8, 1);
   if (victim.hp <= 0) {
-    frag(victim.name, melee, headshot, jump > 0, clock);
+    frag(victim.name, weapon, headshot, jump > 0, clock);
     if (victim.elite) boss.reset();
-    victim.dead = 0.001;
+    if (victim.elite && wave === 10) {
+      flame.drop(victim.p);
+      $("pickup").textContent = "ОГНЕМЁТ • ПОДОЙДИ К ОРАНЖЕВОМУ КОЛЬЦУ";
+    }
+    blood.shatter(victim);
+    victim.root.visible = false;
+    victim.dead = true;
     victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
     kills++;
@@ -965,6 +974,11 @@ function tick(dt) {
   jump = Math.max(0, jump + vy * dt);
   if (!jump) vy = 0;
   cam.position.y = 1.65 + jump + walk * 0.028;
+  if (flame.collect(clock, !grab)) {
+    equip(3);
+    $("pickup").textContent = "";
+    message("ОГНЕМЁТ ПОЛУЧЕН", 1.3);
+  }
   const gain = loot.update(cam, clock, hp, !grab);
   if (gain) {
     hp += gain;
@@ -982,16 +996,16 @@ function tick(dt) {
   const portrait = mobile && cam.aspect < 1;
   cam.fov = (portrait ? 90 : 75) - zoom * 24;
   cam.updateProjectionMatrix();
-  if (
+  const firing =
     (fireHeld || controls.firing || controls.tap) &&
     !grab &&
     !reload &&
-    cooldown <= 0
-  )
-    shoot();
+    cooldown <= 0;
+  flame.update(dt, clock, weapon === 3, firing, portrait, walk, actors, hit);
+  if (weapon !== 3 && firing) shoot();
   controls.tap = false;
-  gun.visible = !melee;
-  knife.visible = melee;
+  gun.visible = weapon === 1;
+  knife.visible = weapon === 2;
   const slash = Math.sin((swing * pi) / 0.41);
   knife.position.set(
     (portrait ? 0.18 : 0.28) - 0.52 * slash,
@@ -1014,13 +1028,7 @@ function tick(dt) {
   flash.scale.setScalar(0.38 + rand() * 0.26);
   burst.intensity = kick * 3;
   embers.position.y = Math.sin(clock * 0.58);
-  for (let a of particles)
-    if (a.m.visible) {
-      a.age -= dt;
-      a.m.position.addScaledVector(a.v, dt);
-      a.v.y -= dt * 12;
-      a.m.visible = a.age > 0;
-    }
+  blood.update(dt);
   let alive = actors.filter((e) => e.root.visible && !e.dead);
   if (left && spawnIn <= 0 && alive.length < 10) spawn();
   else if (!left && !alive.length && !rest) {
@@ -1038,13 +1046,6 @@ function tick(dt) {
   }
   for (let e of actors) {
     if (!e.root.visible) continue;
-    if (e.dead) {
-      e.dead += dt;
-      e.root.rotation.x = -Math.min(1.56, e.dead * 3.4);
-      e.p.y = -Math.max(0, e.dead - 0.32) * 3 * e.root.scale.x;
-      if (e.dead > 0.84) e.root.visible = false;
-      continue;
-    }
     if (e.elite) {
       const damage = boss.update(e, dt);
       if (damage) {
@@ -1114,11 +1115,14 @@ function tick(dt) {
     "　 •　 УБИТО " +
     kills;
   $("life").innerHTML = "<em>✚</em> " + hp;
-  $("ammo").textContent = melee
-    ? "2  /  КАТАНА"
-    : reload
-      ? "ПЕРЕЗАРЯДКА"
-      : ammo + " / 30";
+  $("ammo").textContent =
+    weapon === 3
+      ? flame.hud
+      : weapon === 2
+        ? "2  /  КАТАНА"
+        : reload
+          ? "ПЕРЕЗАРЯДКА"
+          : ammo + " / 30";
   $("blood").style.opacity = Math.max(
     grab?.time >= 0.62 ? 0.84 : 0,
     hurt * 1.7,

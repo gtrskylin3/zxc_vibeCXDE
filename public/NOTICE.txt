@@ -220,3 +220,5 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 - Negev Counter Strike 2 — blazitt https://sketchfab.com/3d-models/negev-counter-strike-2-18dac0143e294f26aa83642c24a76da7
 - Dragon katana «Oni koroshi» — Sky_Hunter https://sketchfab.com/3d-models/dragon-katana-oni-koroshi-778d3dfe4cc549dd93c9bdc5ad78a420
+
+- flamethrower Animated — DJMaesen https://sketchfab.com/3d-models/flamethrower-animated-642643c436914386b7f4c662246a9cd9 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Изменены масштаб, ориентация и скорость анимации. До подбора руки скрыты.

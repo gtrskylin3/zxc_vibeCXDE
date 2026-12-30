@@ -98,3 +98,21 @@ export function soundtrack(on) {
     voice?.stop();
   }
 }
+
+let flameLoop;
+export function roar(on) {
+  if (on === Boolean(flameLoop)) return;
+  if (!on) {
+    flameLoop.stop();
+    flameLoop = null;
+    return;
+  }
+  flameLoop = ctx.createBufferSource();
+  flameLoop.buffer = noise;
+  flameLoop.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 720;
+  flameLoop.connect(filter).connect(fx);
+  flameLoop.start();
+}

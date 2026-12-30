@@ -77,6 +77,8 @@ export function enemyName() {
   return names[Math.floor(Math.random() * names.length)];
 }
 const icons = {
+  flame:
+    "M1 7h6V4h12v3h18v5H19v6h-5v-6h-4l-3 5H3l2-5H1zM39 10Q44 2 53 3l-3 3 8 3-7 2 4 5Q44 17 39 10z",
   gun: "M1 8h5v-2h10V3h9v3h15v2h17v3H40v2H29v5H18v-6h-4l-3 6H7l2-7H6v3H1z",
   knife: "M1 16l12-3-1-4 3-1 1 4Q38 8 57 1Q49 10 17 15l1 4-3 1-1-4-12 3z",
   head: "M8 19v-5A8 8 0 1 1 20 9l2 4h-3v5h-6v2zM5 5l2 2-1 3 3-1 3 2-1-4 2-2-4 1-2-3zM14 5h10v2H14z",
@@ -99,7 +101,7 @@ export function beginRaid() {
   feed.replaceChildren();
   return true;
 }
-export function frag(name, knife, head, jump, clock) {
+export function frag(name, weapon, head, jump, clock) {
   const row = document.createElement("div");
   row.dataset.expires = clock + 4.5;
   const icon = (path, w) =>
@@ -112,7 +114,10 @@ export function frag(name, knife, head, jump, clock) {
     '"/></svg>';
   row.innerHTML =
     "<span></span>" +
-    icon(knife ? icons.knife : icons.gun, 58) +
+    icon(
+      weapon === 3 ? icons.flame : weapon === 2 ? icons.knife : icons.gun,
+      58,
+    ) +
     (head ? icon(icons.head, 25) : "") +
     "<span></span>";
   row.firstChild.textContent = player;

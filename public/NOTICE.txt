@@ -226,3 +226,5 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 - Dragon Slayer (bloodstained) — keZmo https://sketchfab.com/3d-models/dragon-slayer-bloodstained-f3a5c5bc520c470b894eca4cd0c62d75 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Масштаб, ориентация и точка вращения адаптированы для вида от первого лица, добавлена анимация.
 
 - Tokyo ghoul - Kaneki ken — limboautomata https://sketchfab.com/limboautomata https://sketchfab.com/3d-models/tokyo-ghoul-kaneki-ken-7f489e24e6424451b2d206f82647eef2 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Масштаб, вращение и огненный след настроены в игре.
+
+- Aghanim's Scepter — jamesreubengruta https://sketchfab.com/jamesreubengruta https://sketchfab.com/3d-models/aghanims-scepter-cbb7e49ab0e04777b1ccae732efcee3d (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Упрощена геометрия, изменены масштаб и ориентация, добавлены свечение и анимация подбора.

@@ -46,6 +46,7 @@ for (const name of [
   "attack",
   "background_music",
   "ghoul_music",
+  "requiem",
   "pudge_voice",
   "end_of_wave",
 ]) {
@@ -61,6 +62,7 @@ for (const name of [
   "flamethrower_animated",
   "dragon_slayer_bloodstained",
   "ghoul",
+  "aghanim",
   "gun",
   "knife",
 ]) {

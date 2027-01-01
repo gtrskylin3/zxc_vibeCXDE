@@ -119,13 +119,15 @@ export function frag(name, weapon, head, jump, clock) {
   row.innerHTML =
     "<span></span>" +
     icon(
-      weapon === 4
-        ? icons.sword
-        : weapon === 3
-          ? icons.flame
-          : weapon === 2
-            ? icons.knife
-            : icons.gun,
+      weapon === 5
+        ? "M27 19Q5 14 2 1L21 11 15 0 28 11 30 1 32 11 45 0 39 11 58 1Q55 14 33 19L30 14z"
+        : weapon === 4
+          ? icons.sword
+          : weapon === 3
+            ? icons.flame
+            : weapon === 2
+              ? icons.knife
+              : icons.gun,
       58,
     ) +
     (head ? icon(icons.head, 25) : "") +
@@ -284,6 +286,12 @@ export function makeBoss(arena, cam, radial) {
     from.copy(e.p);
     change("ascend");
   }
+  function interrupt(e) {
+    change("idle");
+    e.p.y = 0;
+    ring.visible = false;
+    for (const eye of eyes) eye.glow.visible = eye.ray.visible = false;
+  }
   function drain(e) {
     e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025);
     $("bossHP").value = e.hp;
@@ -388,6 +396,7 @@ export function makeBoss(arena, cam, radial) {
     e.head.getWorldPosition(head);
     right.crossVectors(up, forward);
     for (const { side, glow, ray } of eyes) {
+      glow.visible = true;
       glow.position
         .copy(head)
         .addScaledVector(right, side * 0.21)
@@ -428,5 +437,5 @@ export function makeBoss(arena, cam, radial) {
     }
     return damage;
   }
-  return { start, reset, update, summon, drain };
+  return { start, reset, update, summon, drain, interrupt };
 }

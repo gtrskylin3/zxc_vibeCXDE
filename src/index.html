@@ -123,7 +123,8 @@
     <footer>
       <kbd>W A S D</kbd> Движение <kbd>ЛКМ</kbd> Атака <kbd>ПКМ</kbd> Прицел
       <kbd>R</kbd> Перезарядка <kbd>1 / 2 / 3 / 4 / ↕</kbd> Оружие
-      <kbd>Z</kbd> Блинк <kbd>Пробел</kbd> Прыжок <kbd>ESC</kbd> Пауза
+      <kbd>Z</kbd> Блинк <kbd>F</kbd> Реквием <kbd>Пробел</kbd> Прыжок
+      <kbd>ESC</kbd> Пауза
     </footer>
     <div id="mobileHint">
       Слева — движение · Справа — обзор<br />Удерживай огонь и веди пальцем для
@@ -150,6 +151,9 @@
       </div>
       <div id="pickup"></div>
       <div id="reward"></div>
+      <div id="scepterPrompt" hidden>АГАНИМ • ПОДОЙДИ К ГОЛУБОМУ КОЛЬЦУ</div>
+      <div id="soulFx"></div>
+      <div id="castBar" hidden>РЕКВИЕМ ДУШ</div>
       <div id="blinkFx"></div>
       <svg
         id="slashFx"
@@ -162,9 +166,20 @@
         <path fill="#ff7a47" d="M887 97Q571 300 72 368Q588 287 887 97" />
       </svg>
     </div>
-    <button id="blink" hidden aria-label="Блинк на 12 метров" title="Блинк (Z)">
-      <span></span><b>Z</b>
-    </button>
+    <div id="abilities">
+      <button
+        id="blink"
+        hidden
+        aria-label="Блинк на 12 метров"
+        title="Блинк (Z)"
+      >
+        <span></span><b>Z</b>
+      </button>
+      <button id="requiem" aria-label="Реквием душ" disabled>
+        <span id="soulTimer"></span><b>F</b><span id="soulCount">0</span
+        ><span id="soulLevel">I</span>
+      </button>
+    </div>
     <div id="touchControls">
       <div id="stick"><div></div></div>
       <button data-action="pause" aria-label="Пауза">

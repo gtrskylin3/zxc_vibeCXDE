@@ -17,6 +17,7 @@ for (const file of [
   "enemy_die",
   "pudge_voice",
   "end_of_wave",
+  "requiem",
 ])
   fetch(window.files?.[file] ?? "./" + file + ".mp3")
     .then((r) => r.arrayBuffer())
@@ -151,4 +152,15 @@ export function whoosh(teleport) {
   src.connect(filter).connect(gain).connect(fx);
   src.start(t);
   src.stop(t + 0.34);
+}
+
+let requiemClip;
+export function requiemSound(on, offset = 0) {
+  requiemClip?.stop();
+  requiemClip = null;
+  if (!on || !clips.requiem) return;
+  requiemClip = ctx.createBufferSource();
+  requiemClip.buffer = clips.requiem;
+  requiemClip.connect(fx);
+  requiemClip.start(0, offset);
 }

@@ -11,6 +11,8 @@ import { beginRating, creditPudge, ratingResult } from "./rating.js";
 import { makeGhouls } from "./ghouls.js";
 import { makeSword, blink, unlockBlink, updateBlink } from "./rewards.js";
 import { makeFlame } from "./flame.js";
+import { makeRequiem } from "./requiem.js";
+import { setFear } from "./soulsFx.js";
 import { makeBlood } from "./blood.js";
 import { setupFullscreen } from "./fullscreen.js";
 import { createTouchControls } from "./touch.js";
@@ -454,14 +456,16 @@ cam.add(knife);
 knife.visible = false;
 loadLabel.textContent = "СНАРЯЖЕНИЕ…";
 const blood = makeBlood(arena, base);
-const [loot, flame, sword, ghouls] = await Promise.all([
+const [loot, flame, sword, ghouls, requiem] = await Promise.all([
   makeLoot(arena),
   makeFlame(arena, cam),
   makeSword(cam),
   makeGhouls(arena, cam),
+  makeRequiem(arena, cam, radial),
   weaponSlot("gun", gun),
   weaponSlot("knife", knife),
 ]).catch(loadError);
+let dying = false;
 let swordOwned = false,
   rewardTime = 0,
   weapon = 1,
@@ -530,6 +534,7 @@ function release() {
   $("stun").textContent = "";
 }
 function hook(e) {
+  requiem.interrupt();
   say("pudge_voice");
   shout = Math.max(shout, 3);
   e.hooker = false;
@@ -688,6 +693,7 @@ function spawn() {
   e.shade.visible = !elite;
   Object.assign(e, {
     elite,
+    spawnId: Symbol(),
     name: enemyName(),
     damage: 28 + wave,
     hp: elite ? 54 + wave * 4 : 3 + Math.floor((wave - 1) / 3),
@@ -726,6 +732,7 @@ function nextWave() {
     healTime = 2.5;
     $("heal").textContent = "✚ +" + bonus + " HP • МАКСИМУМ " + maxHp;
   }
+  requiem.wave(wave);
   weather.set(wave);
   left = wave % 5 === 0 ? 1 : 3 + wave * 2;
   spawnIn = 0.2;
@@ -773,6 +780,7 @@ function start(target = null) {
     immunity = jump = vy = swing = healTime = 0;
     $("heal").textContent = "";
     wave = (target ?? 1) - 1;
+    requiem.reset(wave, actors);
     hp = maxHp = healthLimit(wave);
     ammo = 30;
     kills =
@@ -810,6 +818,23 @@ function start(target = null) {
 }
 function stop(dead = false) {
   if (!playing) return;
+  if (dying) {
+    dead = true;
+    dying = false;
+    document.body.classList.remove("dying");
+  } else if (dead && requiem.souls) {
+    dying = true;
+    release();
+    controls.reset();
+    aim = fireHeld = knife.visible = gun.visible = false;
+    flame.hide();
+    sword.cancel();
+    $("life").textContent = "✚ 0";
+    document.body.classList.add("dying");
+    requiem.release(yaw, true);
+    return;
+  }
+  if (!dead) requiem.interrupt();
   playing = false;
   knife.visible = false;
   flame.hide();
@@ -877,7 +902,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop();
 });
 function look(dx, dy, scale = 1) {
-  if (!playing || grab) return;
+  if (!playing || dying || grab) return;
   let speed = Number($("sense").value) * 0.00005 * (aim ? 0.58 : 1);
   yaw -= dx * speed * scale;
   pitch = T.MathUtils.clamp(pitch - dy * speed * scale, -1.34, 1.34);
@@ -905,7 +930,7 @@ function loadGun() {
   }
 }
 function tryJump() {
-  if (!grab && !jump && !vy) vy = 6.9;
+  if (!grab && !requiem.casting && !jump && !vy) vy = 6.9;
 }
 const controls = createTouchControls({
   look: (dx, dy) => look(dx, dy, 1050 / Math.min(innerWidth, innerHeight)),
@@ -921,11 +946,27 @@ const controls = createTouchControls({
   },
 });
 function tryBlink() {
-  if (playing && !grab) blink(cam.position, yaw);
+  if (playing && !dying && !grab && !requiem.casting) blink(cam.position, yaw);
 }
 $("blink").onpointerdown = (e) => {
   e.preventDefault();
   tryBlink();
+};
+function tryRequiem() {
+  if (!playing || dying || grab) return;
+  if (!requiem.souls) {
+    message("1 ДУША ЗА 10 ПУДЖЕЙ", 1.3);
+    return;
+  }
+  if (requiem.cast()) {
+    aim = false;
+    controls.sync(false, weapon !== 1);
+    sword.cancel();
+  }
+}
+$("requiem").onpointerdown = (e) => {
+  e.preventDefault();
+  tryRequiem();
 };
 const panel = $("wavePanel");
 const waveInput = $("targetWave");
@@ -939,6 +980,7 @@ $("jumpForm").onsubmit = (e) => {
   start(target);
 };
 window.onkeydown = (e) => {
+  if (dying) return;
   if (e.ctrlKey && e.shiftKey && e.code === "F8") {
     e.preventDefault();
     if (
@@ -963,6 +1005,7 @@ window.onkeydown = (e) => {
   if (e.code === "Digit2") equip(2);
   if (e.code === "Digit3") equip(3);
   if (e.code === "Digit4") equip(4);
+  if (e.code === "KeyF" && !e.repeat) tryRequiem();
   if (e.code === "KeyZ" && !e.repeat) tryBlink();
   if (e.code === "Space") {
     e.preventDefault();
@@ -1016,18 +1059,43 @@ function shoot() {
   if (!victim) return;
   hit(victim, melee ? 5 : headshot ? 4 : 1, point, headshot, true);
 }
-function hit(victim, damage, point, headshot, spray) {
+function hit(victim, damage, point, headshot, spray, source = weapon) {
   if (victim.invulnerable) return;
+  if (victim.fear && (source === 3 || source === 5))
+    damage *= 1 + victim.vulnerability;
+  const dealt = Math.min(victim.hp, damage);
   victim.hp -= damage;
-  if (victim.elite && !victim.summoned && victim.hp <= victim.maxHp / 2)
+  if (
+    !dying &&
+    victim.elite &&
+    !victim.summoned &&
+    victim.hp <= victim.maxHp / 2
+  ) {
+    setFear(victim, 0);
     boss.summon(victim);
+  }
   if (victim.hp < 1e-8) victim.hp = 0;
   victim.stagger = 0.13;
   marker = 0.14;
   $("cross").style.color = headshot ? "#ff3e1c" : "#fff";
   if (spray) blood.spray(point, 8, 1);
   if (victim.hp <= 0) {
-    frag(victim.name, weapon, headshot, jump > 0, clock);
+    setFear(victim, 0);
+    if (victim.ghoul) blood.spray(point, 42, 1);
+    else blood.shatter(victim);
+    victim.root.visible = false;
+    victim.dead = true;
+    if (victim.shade) victim.shade.visible = false;
+    // The ranked run ends on the lethal hit, before the death burst.
+    if (dying) return dealt;
+    frag(victim.name, source, headshot, jump > 0, clock);
+    if (!victim.ghoul && requiem.credit() && requiem.souls === 1) {
+      rewardTime = 4;
+      $("reward").textContent = mobile
+        ? "РЕКВИЕМ • НАЖМИ НА ИКОНКУ"
+        : "РЕКВИЕМ ДУШ • НАЖМИ F";
+    }
+    if (victim.elite && wave === 25) requiem.drop(victim.p);
     if (victim.elite) boss.reset();
     if (victim.elite && wave === 10) {
       flame.drop(victim.p);
@@ -1046,11 +1114,6 @@ function hit(victim, damage, point, headshot, spray) {
         $("reward").textContent = "МЕЧ БЕРСЕРКА • ОТКРЫТ";
       }
     }
-    if (victim.ghoul) blood.spray(point, 42, 1);
-    else blood.shatter(victim);
-    victim.root.visible = false;
-    victim.dead = true;
-    if (victim.shade) victim.shade.visible = false;
     if (rand() < 0.3) loot.drop(victim.p);
     kills++;
     if (!practice && !victim.ghoul) {
@@ -1060,11 +1123,33 @@ function hit(victim, damage, point, headshot, spray) {
     say("enemy_die");
     $("cross").style.color = "#ff3020";
   }
+  return dealt;
+}
+function soulHit(e, damage, back) {
+  if (grab?.e === e) release();
+  if (e.elite && !dying) boss.interrupt(e);
+  const point = e.p.clone().setY(e.p.y + 1.25 * e.root.scale.x);
+  const dealt = hit(e, damage, point, false, !e.fear, 5);
+  if (back && !dying && hp < maxHp) {
+    hp = Math.min(maxHp, hp + dealt);
+    healTime = 0.85;
+    $("heal").textContent = "✚ РЕКВИЕМ ДУШ";
+  }
 }
 function tick(dt) {
   clock += dt;
+  if (dying) {
+    requiem.update(dt, yaw, actors, soulHit);
+    for (const e of actors) if (e.root.visible) requiem.flee(e, dt);
+    ghouls.sync();
+    blood.update(dt);
+    renderer.render(scene, cam);
+    if (!requiem.active) stop(true);
+    return;
+  }
   expire(clock);
   updateBlink(dt);
+  requiem.update(dt, yaw, actors, soulHit);
   if (rewardTime > 0 && (rewardTime -= dt) <= 0) $("reward").textContent = "";
   weather.update(clock);
   immunity -= dt;
@@ -1072,7 +1157,7 @@ function tick(dt) {
   swing = Math.max(0, swing - dt);
   if (grab) {
     pull(dt);
-    if (!playing) return;
+    if (!playing || dying) return;
   }
   if (healTime <= 0) $("heal").textContent = "";
   notice -= dt;
@@ -1096,7 +1181,7 @@ function tick(dt) {
   )
     .clampLength(0, 1)
     .applyAxisAngle(new V(0, 1, 0), yaw);
-  if (grab) move.setScalar(0);
+  if (grab || requiem.casting) move.setScalar(0);
   cam.position
     .addScaledVector(move, dt * (aim ? 2.8 : 5.7))
     .clampScalar(-18, 18);
@@ -1105,6 +1190,11 @@ function tick(dt) {
   jump = Math.max(0, jump + vy * dt);
   if (!jump) vy = 0;
   cam.position.y = 1.65 + jump + walk * 0.028;
+  if (requiem.collect(clock, !grab)) {
+    rewardTime = 4;
+    $("reward").textContent = "АГАНИМ • ДУШИ ВОЗВРАЩАЮТСЯ И ЛЕЧАТ";
+    click(1800);
+  }
   if (flame.collect(clock, !grab)) {
     equip(3);
     $("pickup").textContent = "";
@@ -1114,7 +1204,7 @@ function tick(dt) {
   if (gain) {
     hp += gain;
     healTime = 1.1;
-    $("heal").textContent = "✚ +" + gain + " HP";
+    $("heal").textContent = "✚ +" + Math.round(gain) + " HP";
     click(1800);
   }
   cam.rotation.set(
@@ -1130,12 +1220,13 @@ function tick(dt) {
   const firing =
     (fireHeld || controls.firing || controls.tap) &&
     !grab &&
+    !requiem.casting &&
     !reload &&
     cooldown <= 0;
   flame.update(dt, clock, weapon === 3, firing, portrait, walk, actors, hit);
   if (weapon <= 2 && firing) shoot();
   if (weapon === 4) {
-    if (grab) sword.cancel();
+    if (grab || requiem.casting) sword.cancel();
     else sword.update(dt, walk, portrait, firing, actors, yaw, hit);
   }
   controls.tap = false;
@@ -1181,6 +1272,10 @@ function tick(dt) {
   }
   for (let e of actors) {
     if (!e.root.visible) continue;
+    if (requiem.flee(e, dt)) {
+      if (e.elite) $("bossHP").value = e.hp;
+      continue;
+    }
     if (e.elite && grab?.e === e) continue;
     if (e.elite || e.ghoul) {
       const damage = e.ghoul
@@ -1255,7 +1350,8 @@ function tick(dt) {
         .length) +
     "　 •　 УБИТО " +
     kills;
-  $("life").innerHTML = "<em>✚</em> " + hp + (maxHp > 100 ? " / " + maxHp : "");
+  $("life").innerHTML =
+    "<em>✚</em> " + Math.ceil(hp) + (maxHp > 100 ? " / " + maxHp : "");
   $("ammo").textContent =
     weapon === 4
       ? "4 / БЕРСЕРК"

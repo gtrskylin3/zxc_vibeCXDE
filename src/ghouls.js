@@ -87,18 +87,25 @@ export async function makeGhouls(arena, cam) {
     batches.push(batch);
     arena.add(batch);
   });
+  const white = new T.Color(1, 1, 1),
+    cold = new T.Color(0.2, 0.72, 2.1);
   function sync() {
     let count = 0;
     for (const g of pool) {
       if (!g.root.visible) continue;
       g.root.updateMatrix();
-      for (const batch of batches) batch.setMatrixAt(count, g.root.matrix);
+      for (const batch of batches) {
+        batch.setMatrixAt(count, g.root.matrix);
+        batch.setColorAt(count, g.fear ? cold : white);
+      }
       count++;
     }
     for (const batch of batches) {
       batch.count = count;
       batch.visible = count > 0;
-      if (count) batch.instanceMatrix.needsUpdate = true;
+      if (count)
+        batch.instanceColor.needsUpdate =
+          batch.instanceMatrix.needsUpdate = true;
     }
   }
   const trail = spinTrail();
@@ -136,6 +143,7 @@ export async function makeGhouls(arena, cam) {
       const g = pool[i];
       g.root.rotation.y = i * 2.35;
       Object.assign(g, {
+        spawnId: Symbol(),
         name: enemyName(),
         hp: 3 + Math.floor(wave / 6),
         speed: Math.min(6, 4 + wave * 0.05),

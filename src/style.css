@@ -804,6 +804,15 @@ body:not(.playing) #abilities,
   width: 80px;
   background: #020817 url("./blink.jpg?inline") center / contain no-repeat;
 }
+#near {
+  background: #210402 url("./raze-near.webp?inline") center / cover;
+}
+#mid {
+  background: #210402 url("./raze-mid.webp?inline") center / cover;
+}
+#far {
+  background: #210402 url("./raze-far.webp?inline") center / cover;
+}
 #requiem {
   background: #160502 url("./requiem.webp?inline") center / cover;
 }
@@ -849,6 +858,7 @@ body:not(.playing) #abilities,
   font-size: 17px;
   box-shadow: 0 2px 6px #0009;
 }
+.raze:disabled span,
 #blink:disabled span,
 #requiem:disabled #soulTimer {
   position: absolute;
@@ -859,6 +869,8 @@ body:not(.playing) #abilities,
   font: 700 23px Oswald;
 }
 .mobile #abilities {
+  gap: 11px;
+  left: 46%;
   bottom: calc(var(--safe-bottom) + 6px);
 }
 .mobile #abilities button {
@@ -871,6 +883,30 @@ body:not(.playing) #abilities,
 .mobile #abilities b {
   display: none;
 }
+.mobile #abilities .raze b {
+  display: block;
+  left: -3px;
+  top: -5px;
+  font: 700 11px Arial;
+  padding: 1px 3px;
+}
+.mobile #abilities .raze:disabled span {
+  font-size: 17px;
+}
+@media (max-width: 740px) and (orientation: landscape) {
+  .mobile.playing #touchControls {
+    --unit: clamp(44px, min(13vh, 7.3vw), 62px);
+  }
+  .mobile #abilities button,
+  .mobile #abilities #blink {
+    width: clamp(35px, 6.6vw, 44px);
+    height: clamp(35px, 6.6vw, 44px);
+  }
+  .mobile #abilities {
+    gap: 9px;
+  }
+}
+
 .mobile #soulCount {
   font-size: 14px;
   background-size: 19px;
@@ -880,19 +916,10 @@ body:not(.playing) #abilities,
 .mobile #soulTimer {
   font-size: 18px;
 }
-@media (max-width: 640px) and (orientation: landscape) {
+@media (max-width: 740px) and (orientation: portrait), (max-width: 555px) {
   .mobile #abilities {
-    left: 46%;
-    gap: 11px;
-  }
-  .mobile #abilities #blink {
-    width: 49px;
-  }
-}
-@media (max-width: 540px) and (orientation: portrait) {
-  .mobile #abilities {
-    bottom: calc(var(--safe-bottom) + clamp(136px, 37vw, 192px));
-    left: 40%;
+    bottom: calc(var(--safe-bottom) + clamp(176px, 48vw, 248px));
+    left: 50%;
   }
   .mobile #scepterPrompt {
     bottom: 42%;

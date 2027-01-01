@@ -18,6 +18,7 @@ for (const file of [
   "pudge_voice",
   "end_of_wave",
   "requiem",
+  "shadowraze",
 ])
   fetch(window.files?.[file] ?? "./" + file + ".mp3")
     .then((r) => r.arrayBuffer())
@@ -163,4 +164,12 @@ export function requiemSound(on, offset = 0) {
   requiemClip.buffer = clips.requiem;
   requiemClip.connect(fx);
   requiemClip.start(0, offset);
+}
+
+export function razeSound() {
+  if (!clips.shadowraze) return;
+  const source = ctx.createBufferSource();
+  source.buffer = clips.shadowraze;
+  source.connect(fx);
+  source.start();
 }

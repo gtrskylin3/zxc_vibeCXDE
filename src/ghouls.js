@@ -144,6 +144,7 @@ export async function makeGhouls(arena, cam) {
       g.root.rotation.y = i * 2.35;
       Object.assign(g, {
         spawnId: Symbol(),
+        raze: null,
         name: enemyName(),
         hp: 3 + Math.floor(wave / 6),
         speed: Math.min(6, 4 + wave * 0.05),
@@ -161,7 +162,10 @@ export async function makeGhouls(arena, cam) {
     const dx = cam.position.x - g.p.x,
       dz = cam.position.z - g.p.z,
       d = Math.hypot(dx, dz);
-    const step = Math.min(d - 1.6, dt * g.speed * (g.stagger ? 0.48 : 1));
+    const step = Math.min(
+      d - 1.6,
+      dt * g.speed * (g.raze?.speed ?? 1) * (g.stagger ? 0.48 : 1),
+    );
     if (step > 0) {
       g.p.x += (dx * step) / d;
       g.p.z += (dz * step) / d;

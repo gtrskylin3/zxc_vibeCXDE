@@ -1,27 +1,28 @@
 import { makeEffects, setFear, makeScepter } from "./soulsFx.js";
 import { requiemSound } from "./audio.js";
 
-const windup = 1.67,
+import { abilities, damageScale, unit } from "./abilities.js";
+const normalCast = 1.67,
   flight = 1.15,
-  range = 16,
-  damageScale = 40;
+  range = 1000 * unit;
 const $ = (id) => document.getElementById(id);
 const slot = $("requiem");
 
 export async function makeRequiem(arena, cam, radial) {
   const fx = makeEffects(arena, range),
     item = await makeScepter(arena, radial);
-  let kills, level, cooldown, upgraded, casting, burst;
+  let kills, level, windup, casting, burst;
   const souls = () => Math.min(20, Math.floor(kills / 10));
 
   function hud() {
+    const cooldown = abilities.remaining.requiem;
     const text = casting
       ? casting.toFixed(1)
       : cooldown
         ? String(Math.ceil(cooldown))
         : "";
     if ($("soulTimer").textContent !== text) $("soulTimer").textContent = text;
-    const locked = Boolean(casting || cooldown || !souls());
+    const locked = Boolean(casting || cooldown || burst || !souls());
     if (slot.disabled !== locked) slot.disabled = locked;
     if (casting)
       $("castBar").style.setProperty("--charge", 1 - casting / windup);
@@ -41,10 +42,9 @@ export async function makeRequiem(arena, cam, radial) {
     kills = 0;
     for (let i = 1; i <= completed && kills < 200; i++)
       kills += i % 5 === 0 ? 1 : 3 + 2 * i;
-    cooldown = casting = 0;
+    casting = 0;
     burst = null;
-    upgraded = completed >= 25;
-    slot.classList.toggle("upgraded", upgraded);
+    slot.classList.toggle("upgraded", abilities.scepter);
     item.visible = false;
     $("scepterPrompt").hidden = $("castBar").hidden = true;
     requiemSound(false);
@@ -79,17 +79,18 @@ export async function makeRequiem(arena, cam, radial) {
       return false;
     item.visible = false;
     $("scepterPrompt").hidden = true;
-    upgraded = true;
-    cooldown = Math.max(0, cooldown - 30);
+    abilities.collectScepter();
     slot.classList.add("upgraded");
     hud();
     return true;
   }
   function cast() {
-    if (!souls() || casting || cooldown) return false;
+    if (!souls() || casting || burst || abilities.remaining.requiem)
+      return false;
+    windup = abilities.castTime(normalCast);
     casting = windup;
     $("castBar").hidden = false;
-    requiemSound(true);
+    requiemSound(true, normalCast - windup);
     hud();
     return true;
   }
@@ -104,8 +105,9 @@ export async function makeRequiem(arena, cam, radial) {
   function release(yaw, death = false) {
     casting = 0;
     $("castBar").hidden = true;
-    if (death) requiemSound(true, windup);
-    cooldown = 120 - 10 * level - (upgraded ? 30 : 0);
+    if (death) requiemSound(true, normalCast);
+    const upgraded = abilities.scepter;
+    abilities.recharge("requiem", 120 - 10 * level - (upgraded ? 30 : 0));
     const { x, z } = cam.position,
       total = souls();
     const lines = Array.from({ length: total }, (_, i) => {
@@ -139,10 +141,7 @@ export async function makeRequiem(arena, cam, radial) {
       hud();
       return;
     }
-    if (cooldown) {
-      cooldown = Math.max(0, cooldown - dt);
-      hud();
-    }
+    if (abilities.remaining.requiem || $("soulTimer").textContent) hud();
     if (!burst) return;
     const b = burst;
     b.elapsed += dt;
@@ -203,6 +202,7 @@ export async function makeRequiem(arena, cam, radial) {
     } else {
       burst = null;
       fx.clear();
+      hud();
     }
   }
   function flee(e, dt) {
@@ -210,7 +210,7 @@ export async function makeRequiem(arena, cam, radial) {
     setFear(e, e.invulnerable ? 0 : Math.max(0, e.fear - dt));
     if (!e.fear) return false;
     const angle = Math.atan2(e.p.x - cam.position.x, e.p.z - cam.position.z);
-    const step = dt * e.speed * (1 - e.slow);
+    const step = dt * e.speed * (e.raze?.speed ?? 1) * (1 - e.slow);
     e.p.x += step * Math.sin(angle);
     e.p.z += step * Math.cos(angle);
     e.p.clampScalar(-18, 18);

@@ -123,8 +123,8 @@
     <footer>
       <kbd>W A S D</kbd> Движение <kbd>ЛКМ</kbd> Атака <kbd>ПКМ</kbd> Прицел
       <kbd>R</kbd> Перезарядка <kbd>1 / 2 / 3 / 4 / ↕</kbd> Оружие
-      <kbd>Z</kbd> Блинк <kbd>F</kbd> Реквием <kbd>Пробел</kbd> Прыжок
-      <kbd>ESC</kbd> Пауза
+      <kbd>Z X C</kbd> Койлы <kbd>V</kbd> Блинк <kbd>F</kbd> Реквием
+      <kbd>Пробел</kbd> Прыжок <kbd>ESC</kbd> Пауза
     </footer>
     <div id="mobileHint">
       Слева — движение · Справа — обзор<br />Удерживай огонь и веди пальцем для
@@ -167,13 +167,22 @@
       </svg>
     </div>
     <div id="abilities">
+      <button class="raze" id="near" hidden aria-label="Ближний койл">
+        <span></span><b>Z</b>
+      </button>
+      <button class="raze" id="mid" hidden aria-label="Средний койл">
+        <span></span><b>X</b>
+      </button>
+      <button class="raze" id="far" hidden aria-label="Дальний койл">
+        <span></span><b>C</b>
+      </button>
       <button
         id="blink"
         hidden
         aria-label="Блинк на 12 метров"
-        title="Блинк (Z)"
+        title="Блинк (V)"
       >
-        <span></span><b>Z</b>
+        <span></span><b>V</b>
       </button>
       <button id="requiem" aria-label="Реквием душ" disabled>
         <span id="soulTimer"></span><b>F</b><span id="soulCount">0</span

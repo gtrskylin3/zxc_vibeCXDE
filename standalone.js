@@ -47,6 +47,7 @@ for (const name of [
   "background_music",
   "ghoul_music",
   "requiem",
+  "shadowraze",
   "pudge_voice",
   "end_of_wave",
 ]) {

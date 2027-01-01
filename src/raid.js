@@ -80,6 +80,7 @@ export function enemyName() {
   return names[Math.floor(Math.random() * names.length)];
 }
 const icons = {
+  raze: "M4 19L19 15 13 3 25 14 29 0 33 14 46 3 40 15 55 19Z",
   sword: "M0 12h12V7h3v2L51 1l7 3-5 5-37 7v3h-3v-4L1 18z",
   flame:
     "M1 7h6V4h12v3h18v5H19v6h-5v-6h-4l-3 5H3l2-5H1zM39 10Q44 2 53 3l-3 3 8 3-7 2 4 5Q44 17 39 10z",
@@ -119,15 +120,17 @@ export function frag(name, weapon, head, jump, clock) {
   row.innerHTML =
     "<span></span>" +
     icon(
-      weapon === 5
-        ? "M27 19Q5 14 2 1L21 11 15 0 28 11 30 1 32 11 45 0 39 11 58 1Q55 14 33 19L30 14z"
-        : weapon === 4
-          ? icons.sword
-          : weapon === 3
-            ? icons.flame
-            : weapon === 2
-              ? icons.knife
-              : icons.gun,
+      weapon === 6
+        ? icons.raze
+        : weapon === 5
+          ? "M27 19Q5 14 2 1L21 11 15 0 28 11 30 1 32 11 45 0 39 11 58 1Q55 14 33 19L30 14z"
+          : weapon === 4
+            ? icons.sword
+            : weapon === 3
+              ? icons.flame
+              : weapon === 2
+                ? icons.knife
+                : icons.gun,
       58,
     ) +
     (head ? icon(icons.head, 25) : "") +
@@ -376,11 +379,12 @@ export function makeBoss(arena, cam, radial) {
     forward.normalize();
     if (moving) {
       const distance = Math.hypot(p.x - cam.position.x, p.z - cam.position.z);
+      const stride = dt * (e.raze?.speed ?? 1);
       p.addScaledVector(
         forward,
-        T.MathUtils.clamp(distance - 9, -4 * dt, dt * 2.7),
+        T.MathUtils.clamp(distance - 9, -4 * stride, stride * 2.7),
       ).clampScalar(-18, 18);
-      e.step += dt * 6;
+      e.step += stride * 6;
     }
     e.root.rotation.y = Math.atan2(forward.x, forward.z);
     const firing = phase === "laser",

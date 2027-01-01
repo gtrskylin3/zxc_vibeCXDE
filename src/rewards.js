@@ -1,23 +1,22 @@
+import { abilities } from "./abilities.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { whoosh } from "./audio.js";
 
 const slot = document.getElementById("blink");
 const timer = slot.querySelector("span");
-let recharge = 0;
 export function unlockBlink(on) {
   slot.hidden = !on;
-  recharge = 0;
-  updateBlink(0);
+  updateBlink();
 }
-export function updateBlink(dt) {
-  recharge = Math.max(0, recharge - dt);
+export function updateBlink() {
+  const recharge = abilities.remaining.blink;
   const text = recharge ? String(Math.ceil(recharge)) : "";
   if (timer.textContent !== text) timer.textContent = text;
   if (slot.disabled !== recharge > 0) slot.disabled = recharge > 0;
 }
 export function blink(position, yaw) {
-  if (slot.hidden || recharge > 0) return;
+  if (slot.hidden || abilities.remaining.blink > 0) return;
   const dx = -Math.sin(yaw),
     dz = -Math.cos(yaw);
   // Shorten the ray at the first wall, preserving its direction.
@@ -26,8 +25,8 @@ export function blink(position, yaw) {
   if (distance < 0.5) return;
   position.x += dx * distance;
   position.z += dz * distance;
-  recharge = 8;
-  updateBlink(0);
+  abilities.recharge("blink", 8);
+  updateBlink();
   whoosh(true);
   document.getElementById("blinkFx").animate(
     [
